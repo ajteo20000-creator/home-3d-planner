@@ -8,6 +8,7 @@ import { COLORS, getTileTexture, getWoodTexture } from './materials';
 import { Block, RectBlock, useRepeatTexture } from './primitives';
 import { Stairs } from './Stairs';
 import { Walls } from './Walls';
+import { Furniture, useFixtureSelect } from './Furniture';
 
 const getBathTile = () => getTileTexture(COLORS.bathTile);
 const getEntranceTile = () => getTileTexture(COLORS.entranceTile, 'rgba(60,55,50,0.5)');
@@ -25,6 +26,13 @@ export function House() {
   const t = fp.wallThickness.exterior;
 
   const showLoft = levelView !== 'ground';
+  const sel = {
+    bathroom: useFixtureSelect('bathroom'),
+    kitchen: useFixtureSelect('kitchen'),
+    fridge: useFixtureSelect('fridge'),
+    stairs: useFixtureSelect('stairs'),
+    storage: useFixtureSelect('storage'),
+  };
   const showGroundFixtures = levelView !== 'loft';
 
   return (
@@ -36,16 +44,27 @@ export function House() {
       <RectBlock r={d.entranceTile} y0={0} y1={0.003 + fp.entranceTile.step} color="#ffffff" map={entTile} roughness={0.5} cast={false} />
 
       <Walls fp={fp} d={d} cutaway={cutaway} lowWalls={lowWalls} />
-      <Stairs d={d} />
+      <group onPointerDown={sel.stairs}>
+        <Stairs d={d} />
+      </group>
       {showGroundFixtures && (
         <group>
-          <Bathroom d={d} fp={fp} />
-          <Kitchen d={d} fp={fp} />
-          <Fridge d={d} fp={fp} />
-          <StorageAndBoiler d={d} fp={fp} />
+          <group onPointerDown={sel.bathroom}>
+            <Bathroom d={d} fp={fp} />
+          </group>
+          <group onPointerDown={sel.kitchen}>
+            <Kitchen d={d} fp={fp} />
+          </group>
+          <group onPointerDown={sel.fridge}>
+            <Fridge d={d} fp={fp} />
+          </group>
+          <group onPointerDown={sel.storage}>
+            <StorageAndBoiler d={d} fp={fp} />
+          </group>
         </group>
       )}
       {showLoft && <Loft fp={fp} d={d} />}
+      <Furniture />
     </group>
   );
 }

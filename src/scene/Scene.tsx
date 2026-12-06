@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { deriveFloorplan } from '../lib/floorplanGeometry';
 import { useAppStore } from '../store/useAppStore';
 import { House } from './House';
+import { DragManager } from './Furniture';
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
@@ -71,6 +72,7 @@ export function Scene() {
       camera={{ position: isMobile() ? [-5.2, 10.5, d.D + 7.5] : [-3.6, 7.2, d.D + 4.8], fov: 40, near: 0.05, far: 100 }}
       style={{ touchAction: 'none' }}
       data-testid="scene-canvas"
+      onPointerMissed={() => useAppStore.getState().select(null)}
     >
       <Lights />
       <Environment resolution={128} frames={1}>
@@ -81,6 +83,7 @@ export function Scene() {
       <House />
       <OrbitControls makeDefault target={[d.W / 2, 1.0, d.D / 2]} maxPolarAngle={Math.PI / 2.05} minDistance={1.5} maxDistance={22} enableDamping={false} />
       <CameraRig />
+      <DragManager />
     </Canvas>
   );
 }

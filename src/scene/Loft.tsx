@@ -3,6 +3,7 @@ import type { Floorplan } from '../data/floorplan';
 import type { DerivedFloorplan, Rect } from '../lib/floorplanGeometry';
 import { COLORS, getWoodTexture } from './materials';
 import { Block, subtractRect, useRepeatTexture } from './primitives';
+import { useFixtureSelect } from './Furniture';
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
@@ -34,6 +35,8 @@ export function Loft({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
   const ls = d.loftLeftStorage;
   const op = d.stairOpening;
   const rh = fp.loft.railingHeight;
+  const selFront = useFixtureSelect('loftFront');
+  const selLeft = useFixtureSelect('loftLeft');
 
   // 난간: 복층 열린 가장자리(z = loftZ1)와 계단 개구부 옆
   const edgeTo = op && op.z1 >= d.loftZ1 - 1e-6 ? op.x0 : d.W;
@@ -47,7 +50,7 @@ export function Loft({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
       ))}
       {/* 앞쪽 수납 (정면 = +z) */}
       {fs.z1 - fs.z0 > 0.01 && (
-        <group>
+        <group onPointerDown={selFront}>
           <Block x0={fs.x0} x1={fs.x1} z0={fs.z0} z1={fs.z1 - 0.02} y0={y1} y1={y1 + sh} color={COLORS.cabinet} />
           {range(Math.max(1, Math.round((fs.x1 - Math.max(fs.x0, ls.x1)) / 0.45))).map((i, _, arr) => {
             const x0 = Math.max(fs.x0, ls.x1);
@@ -58,7 +61,7 @@ export function Loft({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
       )}
       {/* 왼쪽 수납 (정면 = +x) */}
       {ls.x1 - ls.x0 > 0.01 && (
-        <group>
+        <group onPointerDown={selLeft}>
           <Block x0={ls.x0} x1={ls.x1 - 0.02} z0={ls.z0} z1={ls.z1} y0={y1} y1={y1 + sh} color={COLORS.cabinet} />
           {range(Math.max(1, Math.round((ls.z1 - ls.z0) / 0.45))).map((i, _, arr) => {
             const w = (ls.z1 - ls.z0) / arr.length;

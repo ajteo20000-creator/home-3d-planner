@@ -1,28 +1,31 @@
 // localStorage 저장 형식과 스키마 마이그레이션
+import { emptyDesign, type Design } from '../data/design';
 import { defaultFloorplan, type Floorplan } from '../data/floorplan';
 
 export const STORAGE_KEY = 'home3d:v1';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface SavedState {
   schemaVersion: number;
   floorplan: Floorplan;
   confirmed: Record<string, true>; // 실측해서 고친 항목(추정값 배지 숨김)
+  design: Design;
 }
 
 /** 예전 버전 저장 데이터를 현재 형식으로 바꾼다. 알 수 없는 형식이면 null */
 export function migrate(raw: unknown): SavedState | null {
   if (!raw || typeof raw !== 'object') return null;
-  const s = raw as Partial<SavedState>;
-  if (s.schemaVersion === SCHEMA_VERSION && s.floorplan) {
-    // 새로 생긴 필드가 있으면 기본값으로 채운다
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      floorplan: deepMerge(defaultFloorplan, s.floorplan) as Floorplan,
-      confirmed: s.confirmed ?? {},
-    };
-  }
-  return null;
+  let s = raw as Partial<SavedState> & { schemaVersion?: number };
+  if (!s.floorplan || typeof s.schemaVersion !== 'number') return null;
+  // v1 → v2: 가구 배치(design) 추가
+  if (s.schemaVersion === 1) s = { ...s, schemaVersion: 2, design: emptyDesign() };
+  if (s.schemaVersion !== SCHEMA_VERSION) return null;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    floorplan: deepMerge(defaultFloorplan, s.floorplan) as Floorplan,
+    confirmed: s.confirmed ?? {},
+    design: s.design && Array.isArray(s.design.items) ? s.design : emptyDesign(),
+  };
 }
 
 function deepMerge(base: unknown, over: unknown): unknown {

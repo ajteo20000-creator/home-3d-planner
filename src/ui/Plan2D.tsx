@@ -1,9 +1,16 @@
 // 2D 평면 보기: 층별 탑뷰, 실제 도면처럼 벽·문 호·치수선(cm)을 그린다. SVG 좌표 단위 = cm
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { deriveFloorplan, type DerivedFloorplan, type Rect } from '../lib/floorplanGeometry';
 import { mToCm } from '../lib/units';
-import { useAppStore } from '../store/useAppStore';
+import { beginDrag, dragTo, endDrag, useAppStore } from '../store/useAppStore';
 import type { Floorplan } from '../data/floorplan';
+import type { LevelId } from '../data/design';
+import { distancesFor } from '../lib/distances';
+import { levelCtx } from '../lib/levels';
+import { footprintOf } from '../lib/placement';
+import { aabb } from '../lib/geometry';
+import { sceneApi } from '../scene/sceneApi';
+import { useChecks } from '../store/useChecks';
 
 const c = (m: number) => m * 100;
 const M = 70; // 여백(cm)
@@ -196,6 +203,67 @@ function LoftPlan({ d, fp }: { d: DerivedFloorplan; fp: Floorplan }) {
   );
 }
 
+/** 가구(현재 층) + 선택 치수·거리 + 정렬 가이드 */
+function Furniture2D({ level, d, fp }: { level: LevelId; d: DerivedFloorplan; fp: Floorplan }) {
+  const items = useAppStore((s) => s.design.items);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const guides = useAppStore((s) => s.guides);
+  const issues = useChecks();
+  const bad = new Set(issues.map((i) => i.itemId));
+  const sel = items.find((i) => i.id === selectedId && i.level === level);
+  const ctx = levelCtx(fp, d, level);
+  const lines = sel ? distancesFor(footprintOf(sel), ctx, items.filter((o) => o.id !== sel.id && o.level === level).map(footprintOf)) : [];
+  return (
+    <g>
+      {items
+        .filter((it) => it.level === level)
+        .map((it) => {
+          const w = c(it.size.w), dd = c(it.size.d);
+          // 라벨: 긴 쪽 방향으로, 칸에 들어가는 크기로. 다른 가구 위에 올린 물건(y>0)은 라벨 생략
+          const t = (it.rotationDeg * Math.PI) / 180;
+          const aw = Math.abs(w * Math.cos(t)) + Math.abs(dd * Math.sin(t));
+          const ah = Math.abs(w * Math.sin(t)) + Math.abs(dd * Math.cos(t));
+          const vertical = ah > aw * 1.3;
+          const along = vertical ? ah : aw, across = vertical ? aw : ah;
+          const fs = Math.min(9.5, (along * 0.85) / Math.max(2, it.name.length), across * 0.55);
+          const showLabel = (it.y ?? 0) === 0 && fs >= 5;
+          return (
+            <g key={it.id} className={`item ${bad.has(it.id) ? 'bad' : ''} ${it.id === selectedId ? 'selected' : ''} ${(it.y ?? 0) > 0 ? 'stacked' : ''}`} data-item={it.id} style={{ cursor: it.locked ? 'default' : 'move' }}>
+              <g transform={`translate(${c(it.x)} ${c(it.z)}) rotate(${-it.rotationDeg})`}>
+                <rect className="body" x={-w / 2} y={-dd / 2} width={w} height={dd} rx={2} />
+                <line className="front" x1={-w / 2 + 3} x2={w / 2 - 3} y1={dd / 2 - 1.5} y2={dd / 2 - 1.5} />
+              </g>
+              {showLabel && (
+                <text x={c(it.x)} y={c(it.z) + fs / 3} textAnchor="middle" style={{ fontSize: fs }} transform={vertical ? `rotate(-90 ${c(it.x)} ${c(it.z)})` : undefined}>
+                  {it.locked ? '🔒' : ''}
+                  {it.name}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      {sel && (
+        <g className="dim">
+          {lines.map((l) => (
+            <g key={l.dir}>
+              <line x1={c(l.from[0])} y1={c(l.from[1])} x2={c(l.to[0])} y2={c(l.to[1])} strokeDasharray="3 2" />
+              <text x={c((l.from[0] + l.to[0]) / 2) + (l.dir.endsWith('z') ? 4 : 0)} y={c((l.from[1] + l.to[1]) / 2) + (l.dir.endsWith('x') ? -3 : 3)} textAnchor={l.dir.endsWith('z') ? 'start' : 'middle'}>
+                {mToCm(l.dist)}
+              </text>
+            </g>
+          ))}
+          <text x={c(sel.x)} y={c(aabb(footprintOf(sel)).z1) + 11} textAnchor="middle" data-testid="size-label-2d">
+            {mToCm(sel.size.w)}×{mToCm(sel.size.d)}×{mToCm(sel.size.h)}
+          </text>
+        </g>
+      )}
+      {guides.map((g, i) => (
+        <line key={i} className="guide" {...(g.axis === 'x' ? { x1: c(g.at), x2: c(g.at), y1: c(g.from) - 30, y2: c(g.to) + 30 } : { y1: c(g.at), y2: c(g.at), x1: c(g.from) - 30, x2: c(g.to) + 30 })} />
+      ))}
+    </g>
+  );
+}
+
 export function Plan2D() {
   const fp = useAppStore((s) => s.floorplan);
   const levelView = useAppStore((s) => s.levelView);
@@ -205,13 +273,60 @@ export function Plan2D() {
   const W = c(d.W), D = c(d.D);
   const top = level === 'ground' ? 185 : M + 30; // 1층은 현관문 열림 호 + 치수선 공간
   const vb = `${-M - 20} ${-top} ${W + 2 * M + 40} ${D + top + M + 30}`;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<null | { id: string; pid: number; ox: number; oz: number; sx: number; sy: number; moved: boolean }>(null);
+  const select = useAppStore((s) => s.select);
+
+  /** 화면 좌표 → 도면 좌표(m) */
+  const toFloor = (cx: number, cy: number) => {
+    const svg = svgRef.current;
+    const m = svg?.getScreenCTM();
+    if (!svg || !m) return null;
+    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    return { x: p.x / 100, z: p.y / 100 };
+  };
+  useEffect(() => {
+    sceneApi.planToFloor = toFloor;
+    return () => {
+      sceneApi.planToFloor = null;
+    };
+  });
+
+  const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    const el = (e.target as Element).closest('[data-item]');
+    if (!el) {
+      select(null);
+      return;
+    }
+    const id = el.getAttribute('data-item')!;
+    select(id);
+    const it = useAppStore.getState().design.items.find((i) => i.id === id);
+    const p = toFloor(e.clientX, e.clientY);
+    if (!it || !p || !beginDrag(id)) return;
+    drag.current = { id, pid: e.pointerId, ox: it.x - p.x, oz: it.z - p.z, sx: e.clientX, sy: e.clientY, moved: false };
+    svgRef.current?.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const dr = drag.current;
+    if (!dr || dr.pid !== e.pointerId) return;
+    if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 4) return;
+    dr.moved = true;
+    const p = toFloor(e.clientX, e.clientY);
+    if (p) dragTo(dr.id, p.x + dr.ox, p.z + dr.oz);
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const dr = drag.current;
+    if (!dr || dr.pid !== e.pointerId) return;
+    drag.current = null;
+    endDrag(dr.id);
+  };
 
   return (
     <div className="plan2d absolute inset-0 overflow-auto" data-testid="plan2d">
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[var(--panel)] px-3 py-1 text-xs font-semibold text-[var(--muted)] shadow-sm">
         {level === 'loft' ? '복층 평면' : '1층 평면'} · 단위 cm
       </div>
-      <svg viewBox={vb} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+      <svg ref={svgRef} viewBox={vb} className="h-full w-full touch-none select-none" preserveAspectRatio="xMidYMid meet" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" className="arrow-head" />
@@ -234,6 +349,7 @@ export function Plan2D() {
         <g opacity={overlay.show ? 0.85 : 1}>
           {level === 'ground' ? <GroundPlan d={d} fp={fp} /> : <LoftPlan d={d} fp={fp} />}
           {level === 'ground' && <ExteriorWalls d={d} fp={fp} loft={false} />}
+          <Furniture2D level={level} d={d} fp={fp} />
         </g>
       </svg>
     </div>

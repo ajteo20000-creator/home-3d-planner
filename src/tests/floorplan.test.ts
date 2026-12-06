@@ -87,12 +87,19 @@ describe('벽 구멍 나누기', () => {
 
 import { migrate } from '../store/persistence';
 describe('저장 스키마 마이그레이션', () => {
-  it('현재 버전 데이터는 그대로, 빠진 필드는 기본값으로 채운다', () => {
+  it('v1 데이터: 빠진 필드는 기본값으로, 가구 배치는 빈 목록으로', () => {
     const partial = { schemaVersion: 1, floorplan: { room: { width: 3.7 } }, confirmed: { 'room.width': true } };
     const m = migrate(partial)!;
+    expect(m.schemaVersion).toBe(2);
     expect(m.floorplan.room.width).toBe(3.7);
     expect(m.floorplan.room.depth).toBe(5.7);
     expect(m.confirmed['room.width']).toBe(true);
+    expect(m.design.items).toEqual([]);
+  });
+  it('v2 데이터는 가구 배치를 유지', () => {
+    const items = [{ id: 'a', catalogId: 'sofa-2', name: '소파', level: 'ground', x: 1, z: 4, rotationDeg: 0, size: { w: 1.5, d: 0.85, h: 0.8 }, colors: {}, owned: true }];
+    const m = migrate({ schemaVersion: 2, floorplan: {}, confirmed: {}, design: { id: 'd', name: 'A', items, createdAt: '', updatedAt: '' } })!;
+    expect(m.design.items).toHaveLength(1);
   });
   it('알 수 없는 데이터는 null', () => {
     expect(migrate({ foo: 1 })).toBeNull();

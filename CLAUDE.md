@@ -27,10 +27,10 @@ Vite 8 + React 19 + TS · three + @react-three/fiber 9 + drei 10 (R3F 9 ↔ Reac
 ## 폴더
 ```
 src/data      floorplan.ts (도면 + 설정 패널 필드 정의)
-src/lib       floorplanGeometry.ts(파생값·계단·천장고), walls.ts(벽 구멍 분할), units.ts
+src/lib       floorplanGeometry.ts(파생값·계단·천장고), walls.ts, units.ts, geometry(OBB), levels, placement(스냅), checks, distances
 src/scene     Scene(캔버스·조명·카메라), House, Walls(컷어웨이), Loft, Stairs, Fixtures, materials, primitives
 src/store     useAppStore.ts(zustand+zundo), persistence.ts(localStorage·마이그레이션)
-src/ui        Controls, Plan2D(SVG 2D 평면·치수선), FloorplanEditor, MobileSheet
+src/ui        Controls, Plan2D(SVG 2D 평면·치수선·가구), FloorplanEditor, MobileSheet, CatalogPanel, Inspector, ChecksPanel, ItemActions
 src/tests     Vitest  ·  e2e/  Playwright
 ```
 
@@ -40,7 +40,19 @@ src/tests     Vitest  ·  e2e/  Playwright
 3. 커밋 → 짧은 보고 + 사용자가 직접 눌러 볼 체크리스트 5줄 이내
 
 ## 진행 상황
-- [x] Phase 0 셋업 · [x] Phase 1 집 구조 (가구 없음)
-- [ ] Phase 2 가구 배치 · [ ] 3 꾸미기 · [ ] 4 판단 도구 · [ ] 5 플랜·공유
-- 모바일 탭바의 가구/꾸미기/체크 탭은 비활성 자리표시(Phase 2~4에서 연결). 플랜 탭 대신 Phase 1에선 '도면' 탭.
-- GitHub Pages: 저장소가 비공개라 Pro 플랜 또는 공개 전환이 필요(사용자 결정 대기).
+- [x] Phase 0 셋업 · [x] Phase 1 집 구조 · [x] Phase 2 가구 배치
+- [ ] Phase 3 꾸미기 · [ ] 4 판단 도구 · [ ] 5 플랜·공유
+- 모바일 탭바: 가구/보기/도면/체크 동작, 꾸미기는 Phase 3에서 연결. 플랜 탭은 Phase 5(지금은 '도면' 탭 자리).
+- GitHub Pages: 사용자가 저장소 공개 전환 선택(A). 설정 변경은 이 환경에서 API로 불가 → 사용자가 직접 Settings에서 공개 + Pages Source = GitHub Actions. 배포는 main 푸시 시.
+
+## 디자인 톤
+- 포인트 컬러 = 딥 세이지 그린 `#2f6b5b`(다크 `#6fbfa9`). 사용자 지시: 회사 브랜드 컬러(레드) 쓰지 말 것. 빨강 `#e5484d`=경고, 노랑=주의, 파랑 `#3b82f6`=정렬 가이드선.
+- CSS 변수는 `src/index.css`의 `:root`. 3D 선택 테두리 색은 `scene/Furniture.tsx`의 ACCENT/DANGER.
+
+## 가구 배치 규칙 (Phase 2)
+- 카탈로그 `src/data/catalog.ts`, 모델 `src/scene/furniture/models.tsx`(로컬 좌표: 가운데·바닥 y=0·정면 +z). 회전은 three `rotation.y`와 같은 규칙(`lib/geometry.ts`), SVG에서는 `rotate(-deg)`.
+- `lib/levels.ts`: 층별 범위·바닥 높이·천장고·고정물. `hard` 고정물(계단·수납장·보일러·복층 수납·계단 개구부)은 놓을 수 없음 → `nearestPlaceable`로 스냅. 나머지(주방·냉장고·화장실 벽)는 빨강 경고만.
+- 드래그는 `beginDrag/dragTo/endDrag`(store) 공용(3D·2D). 드래그 중 zundo 기록 정지 → 끝날 때 한 단계로 기록.
+- 검사 `lib/checks.ts`(겹침·벽/고정물 관통·천장 초과), 거리 `lib/distances.ts`, 스냅 `lib/placement.ts`(격자 5cm → 벽 8cm → 다른 가구 모서리 3cm).
+- 저장 스키마 v2(`design` 추가). 테스트 훅: `window.__home3d.itemScreen(id)`(Playwright가 3D 가구 화면 좌표를 얻는 용도).
+- 헤드리스 Chromium은 소프트웨어 렌더링이라 느림 → e2e는 고정 대기 대신 `expect.poll`로 자동저장을 기다린다.

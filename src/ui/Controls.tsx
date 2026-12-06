@@ -73,6 +73,16 @@ export function WallToggles() {
   );
 }
 
+export function GridToggle() {
+  const on = useAppStore((s) => s.gridSnap);
+  const t = useAppStore((s) => s.toggleGrid);
+  return (
+    <Toggle on={on} onClick={t}>
+      5cm 격자
+    </Toggle>
+  );
+}
+
 export function UndoRedo() {
   const canUndo = useStore(useAppStore.temporal, (s) => s.pastStates.length > 0);
   const canRedo = useStore(useAppStore.temporal, (s) => s.futureStates.length > 0);

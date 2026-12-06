@@ -9,9 +9,11 @@
   --border: #e1e4e8;
   --text: #24272b;
   --muted: #6b7178;
-  --accent: #e8002d;
-  --accent-soft: rgba(232, 0, 45, 0.08);
-  --danger: #d92d20;
+  /* 포인트: 딥 세이지 그린 — 우드·화이트 인테리어와 어울리고, 빨강(경고)·노랑(주의)과 겹치지 않는다 */
+  --accent: #2f6b5b;
+  --accent-soft: rgba(47, 107, 91, 0.1);
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.09);
   --plan-wall: #2f3237;
   --plan-floor: #ffffff;
   --plan-fixture: #eef0f2;
@@ -28,7 +30,9 @@
     --border: #33383e;
     --text: #e8eaed;
     --muted: #9aa1a9;
-    --accent-soft: rgba(232, 0, 45, 0.18);
+    --accent: #6fbfa9;
+    --accent-soft: rgba(111, 191, 169, 0.16);
+    --danger-soft: rgba(229, 72, 77, 0.16);
     --plan-wall: #e8eaed;
     --plan-floor: #1d2024;
     --plan-fixture: #2a2e33;
@@ -69,6 +73,14 @@ canvas {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .btn-accent {
+    color: #0f1a17;
+  }
+}
+.btn:disabled {
+  opacity: 0.4;
 }
 .icon-btn {
   display: inline-flex;
@@ -138,7 +150,7 @@ canvas {
   stroke-dasharray: 8 5;
 }
 .plan2d .railing {
-  stroke: var(--accent);
+  stroke: var(--plan-dim);
   stroke-width: 3;
 }
 .plan2d .step {
@@ -198,4 +210,41 @@ canvas {
   paint-order: stroke;
   stroke: var(--plan-fixture);
   stroke-width: 4px;
+}
+
+/* 2D 가구 */
+.plan2d .item rect.body {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+.plan2d .item.bad rect.body {
+  fill: var(--danger-soft);
+  stroke: var(--danger);
+}
+.plan2d .item.selected rect.body {
+  stroke-width: 2.5;
+}
+.plan2d .item.other-level {
+  opacity: 0.25;
+  pointer-events: none;
+}
+.plan2d .item text {
+  fill: var(--text);
+  font-size: 9.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.plan2d .item .front {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.plan2d .guide {
+  stroke: #3b82f6;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.plan2d .item.stacked rect.body {
+  fill: none;
+  stroke-dasharray: 3 2;
 }

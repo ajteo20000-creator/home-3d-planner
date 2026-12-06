@@ -46,6 +46,11 @@ body,
 #root {
   height: 100%;
 }
+#root {
+  /* 노치·상단 바 아래로 내용이 들어가지 않게 */
+  padding-top: env(safe-area-inset-top);
+  box-sizing: border-box;
+}
 body {
   margin: 0;
   font-family: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;

@@ -52,7 +52,8 @@ interface AppState {
   setPanel: (p: Panel) => void;
 }
 
-const saved = typeof localStorage !== 'undefined' ? loadState() : null;
+// 저장소 접근이 막힌 환경(샌드박스 iframe 등)에서도 loadState가 try/catch로 null을 돌려준다
+const saved = loadState();
 
 const touch = (d: Design, items: PlacedItem[]): Design => ({ ...d, items, updatedAt: new Date().toISOString() });
 

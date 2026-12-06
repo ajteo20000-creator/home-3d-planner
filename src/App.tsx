@@ -75,7 +75,7 @@ export default function App() {
   if (isMobile) {
     const close = () => setPanel(null);
     return (
-      <div className="flex h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
+      <div className="flex h-full flex-col bg-[var(--bg)] text-[var(--text)]">
         <header className="flex h-12 items-center gap-2 px-3">
           <h1 className="flex-1 text-[15px] font-bold">
             우리집 <span className="text-[var(--accent)]">3D</span>
@@ -144,7 +144,7 @@ export default function App() {
 
   const right = panel === 'floorplan' ? 'floorplan' : panel === 'checks' ? 'checks' : selectedId ? 'inspector' : null;
   return (
-    <div className="flex h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex h-full flex-col bg-[var(--bg)] text-[var(--text)]">
       <header className="flex h-14 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4">
         <h1 className="mr-2 text-base font-bold whitespace-nowrap">
           우리집 <span className="text-[var(--accent)]">3D</span> 꾸미기

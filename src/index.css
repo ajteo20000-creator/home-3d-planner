@@ -1,0 +1,201 @@
+@import 'tailwindcss';
+
+/* 앱 UI 톤: 뉴트럴 화이트·라이트 그레이 + 차콜 텍스트, 포인트 컬러 1개 (다크모드 지원) */
+:root {
+  --bg: #f4f5f6;
+  --panel: #ffffff;
+  --subtle: #eef0f2;
+  --input: #ffffff;
+  --border: #e1e4e8;
+  --text: #24272b;
+  --muted: #6b7178;
+  --accent: #e8002d;
+  --accent-soft: rgba(232, 0, 45, 0.08);
+  --danger: #d92d20;
+  --plan-wall: #2f3237;
+  --plan-floor: #ffffff;
+  --plan-fixture: #eef0f2;
+  --plan-line: #8a9097;
+  --plan-dim: #4b5057;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --panel: #1d2024;
+    --subtle: #2a2e33;
+    --input: #23272b;
+    --border: #33383e;
+    --text: #e8eaed;
+    --muted: #9aa1a9;
+    --accent-soft: rgba(232, 0, 45, 0.18);
+    --plan-wall: #e8eaed;
+    --plan-floor: #1d2024;
+    --plan-fixture: #2a2e33;
+    --plan-line: #7d848c;
+    --plan-dim: #b8bec5;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+canvas {
+  touch-action: none;
+}
+
+.btn {
+  min-height: 2.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0 0.85rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn-accent {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.icon-btn {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  font-size: 18px;
+  color: var(--text);
+}
+.icon-btn:disabled {
+  opacity: 0.3;
+}
+
+/* 2D 평면도 */
+.plan2d {
+  background: var(--bg);
+}
+.plan2d .wall rect {
+  fill: var(--plan-wall);
+}
+.plan2d .wall rect.window {
+  fill: var(--plan-floor);
+  stroke: var(--plan-wall);
+  stroke-width: 1.2;
+}
+.plan2d .window-line {
+  stroke: var(--plan-wall);
+  stroke-width: 1;
+}
+.plan2d .floor {
+  fill: var(--plan-floor);
+}
+.plan2d .tile {
+  fill: url(#hatch);
+}
+.plan2d .hatch-line {
+  stroke: var(--plan-line);
+  stroke-width: 0.6;
+  opacity: 0.35;
+}
+.plan2d .entrance {
+  fill: var(--plan-fixture);
+}
+.plan2d .fixture {
+  fill: var(--plan-fixture);
+  stroke: var(--plan-line);
+  stroke-width: 1;
+}
+.plan2d .none {
+  fill: none;
+}
+.plan2d .opening {
+  fill: url(#hatch);
+  stroke: var(--plan-line);
+  stroke-dasharray: 4 3;
+}
+.plan2d .void {
+  fill: var(--plan-fixture);
+  opacity: 0.5;
+}
+.plan2d .loft-outline {
+  fill: none;
+  stroke: var(--plan-line);
+  stroke-width: 1;
+  stroke-dasharray: 8 5;
+}
+.plan2d .railing {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.plan2d .step {
+  stroke: var(--plan-line);
+  stroke-width: 0.8;
+}
+.plan2d .arrow line {
+  stroke: var(--plan-dim);
+  stroke-width: 1.2;
+}
+.plan2d .arrow-head {
+  fill: var(--plan-dim);
+}
+.plan2d .door line {
+  stroke: var(--plan-wall);
+  stroke-width: 1.5;
+}
+.plan2d .swing {
+  fill: none;
+  stroke: var(--plan-line);
+  stroke-width: 0.8;
+  stroke-dasharray: 3 2;
+}
+.plan2d .fixture-sym * {
+  fill: none;
+  stroke: var(--plan-line);
+  stroke-width: 0.9;
+}
+.plan2d .fixture-sym text {
+  stroke: none;
+}
+.plan2d .dim line {
+  stroke: var(--plan-dim);
+  stroke-width: 0.8;
+}
+.plan2d .dim text {
+  fill: var(--plan-dim);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.plan2d .room-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan2d .room-sub,
+.plan2d .fixture-sym .room-sub {
+  fill: var(--muted);
+  font-size: 9.5px;
+}
+.plan2d .hint {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.plan2d .stair-label {
+  paint-order: stroke;
+  stroke: var(--plan-fixture);
+  stroke-width: 4px;
+}

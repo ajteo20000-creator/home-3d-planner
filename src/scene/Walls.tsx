@@ -2,7 +2,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
+import type { Finishes } from '../data/design';
 import type { Floorplan } from '../data/floorplan';
+import { daylight } from '../data/presets';
+import { useAppStore } from '../store/useAppStore';
 import type { DerivedFloorplan } from '../lib/floorplanGeometry';
 import { wallPieces, type WallHole } from '../lib/walls';
 import { COLORS } from './materials';
@@ -10,6 +13,21 @@ import { Block } from './primitives';
 
 const CUT_HEIGHT = 0.12; // 숨긴 벽 대신 남기는 낮은 턱 높이
 const LOW_WALL = 1.2; // 벽 높이 낮추기(심즈 방식)
+const CUT_MARGIN = 0.3;
+
+/** 카메라가 이 벽 바깥에 있어서 벽이 숨겨지는가 (벽에 건 물건도 같이 숨긴다) */
+export function isWallCut(cam: THREE.Vector3, wall: 'front' | 'back' | 'left' | 'right', W: number, D: number): boolean {
+  switch (wall) {
+    case 'front':
+      return -cam.z > CUT_MARGIN;
+    case 'back':
+      return cam.z - D > CUT_MARGIN;
+    case 'left':
+      return -cam.x > CUT_MARGIN;
+    default:
+      return cam.x - W > CUT_MARGIN;
+  }
+}
 
 interface WallSpec {
   id: 'front' | 'back' | 'left' | 'right';
@@ -39,7 +57,7 @@ function WallMesh({ spec, height, thickness, color }: { spec: WallSpec; height: 
   );
 }
 
-function CutawayWall({ spec, height, thickness, cutaway, children }: { spec: WallSpec; height: number; thickness: number; cutaway: boolean; children?: ReactNode }) {
+function CutawayWall({ spec, height, thickness, cutaway, color, children }: { spec: WallSpec; height: number; thickness: number; cutaway: boolean; color: string; children?: ReactNode }) {
   const full = useRef<THREE.Group>(null);
   const stub = useRef<THREE.Group>(null);
   const tmp = useMemo(() => new THREE.Vector3(), []);
@@ -54,7 +72,7 @@ function CutawayWall({ spec, height, thickness, cutaway, children }: { spec: Wal
     if (!full.current || !stub.current) return;
     tmp.copy(camera.position).sub(center);
     tmp.y = 0;
-    const outside = cutaway && tmp.dot(normal) > 0.3;
+    const outside = cutaway && tmp.dot(normal) > CUT_MARGIN;
     full.current.visible = !outside;
     stub.current.visible = outside;
   });
@@ -62,7 +80,7 @@ function CutawayWall({ spec, height, thickness, cutaway, children }: { spec: Wal
   return (
     <>
       <group ref={full} name={`wall-${spec.id}`}>
-        <WallMesh spec={spec} height={height} thickness={thickness} color={COLORS.wall} />
+        <WallMesh spec={spec} height={height} thickness={thickness} color={color} />
         {children}
       </group>
       <group ref={stub} visible={false}>
@@ -72,7 +90,7 @@ function CutawayWall({ spec, height, thickness, cutaway, children }: { spec: Wal
   );
 }
 
-export function Walls({ fp, d, cutaway, lowWalls }: { fp: Floorplan; d: DerivedFloorplan; cutaway: boolean; lowWalls: boolean }) {
+export function Walls({ fp, d, cutaway, lowWalls, finishes }: { fp: Floorplan; d: DerivedFloorplan; cutaway: boolean; lowWalls: boolean; finishes: Finishes }) {
   const t = fp.wallThickness.exterior;
   const ti = fp.wallThickness.interior;
   const H = lowWalls ? LOW_WALL : fp.heights.openCeiling;
@@ -119,15 +137,27 @@ export function Walls({ fp, d, cutaway, lowWalls }: { fp: Floorplan; d: DerivedF
   return (
     <group>
       {specs.map((s) => (
-        <CutawayWall key={s.id} spec={s} height={H} thickness={t} cutaway={cutaway}>
+        <CutawayWall key={s.id} spec={s} height={H} thickness={t} cutaway={cutaway} color={finishes.accentWall?.wallId === s.id ? finishes.accentWall.color : finishes.walls}>
           {s.id === 'front' && <EntranceDoor fp={fp} lowWalls={lowWalls} />}
-          {s.id === 'back' && <MainWindow fp={fp} d={d} lowWalls={lowWalls} />}
+          {s.id === 'back' && (
+            <>
+              <MainWindow fp={fp} d={d} lowWalls={lowWalls} />
+              <Sky fp={fp} d={d} />
+            </>
+          )}
         </CutawayWall>
       ))}
       {bathRight.map((p, i) => (
-        <Block key={`br${i}`} x0={bx - ti} x1={bx} z0={p.u0} z1={p.u1} y0={p.y0} y1={p.y1} color={COLORS.interiorWall} roughness={0.95} />
+        <Block key={`br${i}`} x0={bx - ti} x1={bx} z0={p.u0} z1={p.u1} y0={p.y0} y1={p.y1} color={finishes.walls} roughness={0.95} />
       ))}
-      <Block x0={0} x1={bx} z0={d.bathroomDepth - ti} z1={d.bathroomDepth} y0={0} y1={bathH} color={COLORS.interiorWall} roughness={0.95} />
+      <Block x0={0} x1={bx} z0={d.bathroomDepth - ti} z1={d.bathroomDepth} y0={0} y1={bathH} color={finishes.walls} roughness={0.95} />
+      {/* 천장: 아래에서만 보이는 면(위에서 내려다볼 때는 투명) */}
+      {!lowWalls && (
+        <mesh position={[W / 2, fp.heights.openCeiling, D / 2]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[W, D]} />
+          <meshStandardMaterial color={finishes.ceiling} roughness={0.95} />
+        </mesh>
+      )}
       <Openings fp={fp} d={d} lowWalls={lowWalls} />
     </group>
   );
@@ -177,4 +207,17 @@ function Openings({ fp, d, lowWalls }: { fp: Floorplan; d: DerivedFloorplan; low
   const h = lowWalls ? Math.min(bd.height, LOW_WALL) : bd.height;
   const hingeZ = bd.from + bd.width;
   return <Block x0={bx - ti - bd.width} x1={bx - ti} y0={0} y1={h} z0={hingeZ - 0.04} z1={hingeZ} color={COLORS.doorInner} roughness={0.7} />;
+}
+
+/** 창밖 하늘: 시간대에 따라 색이 바뀐다 (안쪽 벽이 보일 때만 함께 보임) */
+function Sky({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
+  const hour = useAppStore((s) => s.design.lighting.timeOfDay);
+  const sky = daylight(hour).sky;
+  const win = fp.openings.mainWindow;
+  return (
+    <mesh position={[win.center, win.sill + win.height / 2, d.D + fp.wallThickness.exterior + 0.6]} rotation={[0, Math.PI, 0]}>
+      <planeGeometry args={[win.width + 1.6, win.height + 1.4]} />
+      <meshBasicMaterial color={sky} toneMapped={false} />
+    </mesh>
+  );
 }

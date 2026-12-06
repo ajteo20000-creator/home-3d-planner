@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { CATALOG, CATEGORIES, CUSTOM_ID } from '../data/catalog';
 import { mToCm } from '../lib/units';
 import { addAtView } from './addAtView';
+import { PhotoForm } from './PhotoForm';
 
 function CustomForm({ onDone }: { onDone?: () => void }) {
   const [name, setName] = useState('');
@@ -48,6 +49,7 @@ export function CatalogPanel({ onPicked }: { onPicked?: () => void }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('전체');
   const [custom, setCustom] = useState(false);
+  const [photo, setPhoto] = useState(false);
   const list = useMemo(
     () => CATALOG.filter((i) => (cat === '전체' || i.category === cat) && (!q || i.name.includes(q) || i.tags.some((t) => t.includes(q)) || i.category.includes(q))),
     [q, cat],
@@ -62,10 +64,16 @@ export function CatalogPanel({ onPicked }: { onPicked?: () => void }) {
           </button>
         ))}
       </div>
-      <button onClick={() => setCustom((v) => !v)} className={`btn w-full ${custom ? '' : 'border-dashed'}`} aria-expanded={custom}>
-        ＋ 사려는 물건 직접 입력
-      </button>
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => { setCustom((v) => !v); setPhoto(false); }} className={`btn w-full px-2 text-[12.5px] ${custom ? 'btn-accent' : 'border-dashed'}`} aria-expanded={custom}>
+          ＋ 치수로 입력
+        </button>
+        <button onClick={() => { setPhoto((v) => !v); setCustom(false); }} className={`btn w-full px-2 text-[12.5px] ${photo ? 'btn-accent' : 'border-dashed'}`} aria-expanded={photo} data-testid="photo-toggle">
+          📷 사진으로 만들기
+        </button>
+      </div>
       {custom && <CustomForm onDone={onPicked} />}
+      {photo && <PhotoForm onDone={onPicked} />}
       <div className="grid grid-cols-2 gap-2">
         {list.map((i) => (
           <button

@@ -1,9 +1,9 @@
 // localStorage 저장 형식과 스키마 마이그레이션
-import { emptyDesign, type Design } from '../data/design';
+import { emptyDesign, normalizeDesign, type Design } from '../data/design';
 import { defaultFloorplan, type Floorplan } from '../data/floorplan';
 
 export const STORAGE_KEY = 'home3d:v1';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface SavedState {
   schemaVersion: number;
@@ -19,12 +19,14 @@ export function migrate(raw: unknown): SavedState | null {
   if (!s.floorplan || typeof s.schemaVersion !== 'number') return null;
   // v1 → v2: 가구 배치(design) 추가
   if (s.schemaVersion === 1) s = { ...s, schemaVersion: 2, design: emptyDesign() };
+  // v2 → v3: 꾸미기(마감재·조명) 추가 — normalizeDesign이 기본값을 채운다
+  if (s.schemaVersion === 2) s = { ...s, schemaVersion: 3 };
   if (s.schemaVersion !== SCHEMA_VERSION) return null;
   return {
     schemaVersion: SCHEMA_VERSION,
     floorplan: deepMerge(defaultFloorplan, s.floorplan) as Floorplan,
     confirmed: s.confirmed ?? {},
-    design: s.design && Array.isArray(s.design.items) ? s.design : emptyDesign(),
+    design: normalizeDesign(s.design),
   };
 }
 
@@ -59,4 +61,25 @@ export function saveStateDebounced(state: SavedState, ms = 400) {
       /* 저장 공간 부족 등은 무시 */
     }
   }, ms);
+}
+
+// ── 기기별 설정(되돌리기·디자인과 무관): 품질 모드 ──
+export type Quality = 'auto' | 'high' | 'low';
+const PREFS_KEY = 'home3d:prefs';
+
+export function loadPrefs(): { quality: Quality } {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+    return { quality: ['auto', 'high', 'low'].includes(p.quality) ? p.quality : 'auto' };
+  } catch {
+    return { quality: 'auto' };
+  }
+}
+
+export function savePrefs(p: { quality: Quality }) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    /* 무시 */
+  }
 }

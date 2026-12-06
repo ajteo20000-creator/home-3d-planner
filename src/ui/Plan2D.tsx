@@ -5,6 +5,7 @@ import { mToCm } from '../lib/units';
 import { beginDrag, dragTo, endDrag, useAppStore } from '../store/useAppStore';
 import type { Floorplan } from '../data/floorplan';
 import type { LevelId } from '../data/design';
+import { catalogById, type CatalogItem } from '../data/catalog';
 import { distancesFor } from '../lib/distances';
 import { levelCtx } from '../lib/levels';
 import { footprintOf } from '../lib/placement';
@@ -204,6 +205,8 @@ function LoftPlan({ d, fp }: { d: DerivedFloorplan; fp: Floorplan }) {
 }
 
 /** 가구(현재 층) + 선택 치수·거리 + 정렬 가이드 */
+const layer = (cat: CatalogItem) => (cat.tags.includes('rug') ? 0 : cat.mount === 'floor' ? 1 : cat.mount === 'ceiling' ? 3 : 2);
+
 function Furniture2D({ level, d, fp }: { level: LevelId; d: DerivedFloorplan; fp: Floorplan }) {
   const items = useAppStore((s) => s.design.items);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -217,7 +220,12 @@ function Furniture2D({ level, d, fp }: { level: LevelId; d: DerivedFloorplan; fp
     <g>
       {items
         .filter((it) => it.level === level)
-        .map((it) => {
+        .map((it) => ({ it, cat: catalogById(it.catalogId) }))
+        // 그리는 순서: 러그 → 바닥 가구 → 올려놓기·벽 → 천장
+        .sort((a, b) => layer(a.cat) - layer(b.cat))
+        .map(({ it, cat }) => {
+          const stacked = cat.mount !== 'floor';
+          const rug = cat.tags.includes('rug');
           const w = c(it.size.w), dd = c(it.size.d);
           // 라벨: 긴 쪽 방향으로, 칸에 들어가는 크기로. 다른 가구 위에 올린 물건(y>0)은 라벨 생략
           const t = (it.rotationDeg * Math.PI) / 180;
@@ -226,9 +234,9 @@ function Furniture2D({ level, d, fp }: { level: LevelId; d: DerivedFloorplan; fp
           const vertical = ah > aw * 1.3;
           const along = vertical ? ah : aw, across = vertical ? aw : ah;
           const fs = Math.min(9.5, (along * 0.85) / Math.max(2, it.name.length), across * 0.55);
-          const showLabel = (it.y ?? 0) === 0 && fs >= 5;
+          const showLabel = !stacked && !rug && fs >= 5;
           return (
-            <g key={it.id} className={`item ${bad.has(it.id) ? 'bad' : ''} ${it.id === selectedId ? 'selected' : ''} ${(it.y ?? 0) > 0 ? 'stacked' : ''}`} data-item={it.id} style={{ cursor: it.locked ? 'default' : 'move' }}>
+            <g key={it.id} className={`item ${bad.has(it.id) ? 'bad' : ''} ${it.id === selectedId ? 'selected' : ''} ${stacked ? 'stacked' : ''} ${rug ? 'rug' : ''}`} data-item={it.id} style={{ cursor: it.locked ? 'default' : 'move' }}>
               <g transform={`translate(${c(it.x)} ${c(it.z)}) rotate(${-it.rotationDeg})`}>
                 <rect className="body" x={-w / 2} y={-dd / 2} width={w} height={dd} rx={2} />
                 <line className="front" x1={-w / 2 + 3} x2={w / 2 - 3} y1={dd / 2 - 1.5} y2={dd / 2 - 1.5} />

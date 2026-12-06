@@ -4,25 +4,28 @@ import { deriveFloorplan } from '../lib/floorplanGeometry';
 import { useAppStore } from '../store/useAppStore';
 import { Bathroom, Fridge, Kitchen, StorageAndBoiler } from './Fixtures';
 import { Loft } from './Loft';
-import { COLORS, getTileTexture, getWoodTexture } from './materials';
+import { COLORS, getFloorTexture, getTileTexture } from './materials';
+import { CeilingLights } from './Lights';
 import { Block, RectBlock, useRepeatTexture } from './primitives';
 import { Stairs } from './Stairs';
 import { Walls } from './Walls';
 import { Furniture, useFixtureSelect } from './Furniture';
 
 const getBathTile = () => getTileTexture(COLORS.bathTile);
-const getEntranceTile = () => getTileTexture(COLORS.entranceTile, 'rgba(60,55,50,0.5)');
 
 export function House() {
   const fp = useAppStore((s) => s.floorplan);
   const levelView = useAppStore((s) => s.levelView);
   const cutaway = useAppStore((s) => s.cutaway);
   const lowWalls = useAppStore((s) => s.lowWalls);
+  const finishes = useAppStore((s) => s.design.finishes);
   const d = useMemo(() => deriveFloorplan(fp), [fp]);
 
-  const wood = useRepeatTexture(getWoodTexture, d.W / 0.72, d.D / 1.6);
+  const groundTex = useMemo(() => getFloorTexture(finishes.floor.ground), [finishes.floor.ground]);
+  const entTex = useMemo(() => getFloorTexture(finishes.floor.entrance), [finishes.floor.entrance]);
+  const wood = useRepeatTexture(groundTex.get, d.W / groundTex.unit[0], d.D / groundTex.unit[1]);
   const bathTile = useRepeatTexture(getBathTile, d.bathroom.x1 / 0.3, d.bathroom.z1 / 0.3);
-  const entTile = useRepeatTexture(getEntranceTile, (d.entranceTile.x1 - d.entranceTile.x0) / 0.6, (d.entranceTile.z1 - d.entranceTile.z0) / 0.6);
+  const entTile = useRepeatTexture(entTex.get, (d.entranceTile.x1 - d.entranceTile.x0) / entTex.unit[0], (d.entranceTile.z1 - d.entranceTile.z0) / entTex.unit[1]);
   const t = fp.wallThickness.exterior;
 
   const showLoft = levelView !== 'ground';
@@ -43,7 +46,8 @@ export function House() {
       <RectBlock r={d.bathroom} y0={0} y1={0.003} color="#ffffff" map={bathTile} roughness={0.35} cast={false} />
       <RectBlock r={d.entranceTile} y0={0} y1={0.003 + fp.entranceTile.step} color="#ffffff" map={entTile} roughness={0.5} cast={false} />
 
-      <Walls fp={fp} d={d} cutaway={cutaway} lowWalls={lowWalls} />
+      <Walls fp={fp} d={d} cutaway={cutaway} lowWalls={lowWalls} finishes={finishes} />
+      <CeilingLights />
       <group onPointerDown={sel.stairs}>
         <Stairs d={d} />
       </group>
@@ -63,7 +67,7 @@ export function House() {
           </group>
         </group>
       )}
-      {showLoft && <Loft fp={fp} d={d} />}
+      {showLoft && <Loft fp={fp} d={d} finishes={finishes} />}
       <Furniture />
     </group>
   );

@@ -1,6 +1,9 @@
 // 선택한 가구 속성: 이름·치수(cm)·회전·층·잠금·보유/구매예정·가격·링크·메모
 import { useState } from 'react';
-import { catalogById, FRAME_LABEL, type FrameOption } from '../data/catalog';
+import { catalogById, FRAME_LABEL, MOUNT_LABEL, SLOT_LABEL, type FrameOption } from '../data/catalog';
+import { isLightOn } from '../data/design';
+import { MATERIAL_PRESETS } from '../data/presets';
+import { ColorPicker } from './StylePanel';
 import { deriveFloorplan } from '../lib/floorplanGeometry';
 import { fixturesFor, loftFixtures, LEVEL_NAME } from '../lib/levels';
 import { mToCm } from '../lib/units';
@@ -8,13 +11,13 @@ import { useAppStore } from '../store/useAppStore';
 import { useChecks } from '../store/useChecks';
 import { Segmented } from './Controls';
 
-function CmInput({ label, value, onCommit, disabled }: { label: string; value: number; onCommit: (m: number) => void; disabled?: boolean }) {
+function CmInput({ label, value, onCommit, disabled, min = 1, max = 600 }: { label: string; value: number; onCommit: (m: number) => void; disabled?: boolean; min?: number; max?: number }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [err, setErr] = useState(false);
   const commit = () => {
     if (draft === null) return;
     const n = Number(draft);
-    if (Number.isInteger(n) && n >= 1 && n <= 600) {
+    if (Number.isInteger(n) && n >= min && n <= max) {
       setErr(false);
       if (n !== mToCm(value)) onCommit(n / 100);
     } else setErr(true);
@@ -71,7 +74,10 @@ export function Inspector() {
   const remove = useAppStore((s) => s.removeItem);
   const moveToLevel = useAppStore((s) => s.moveToLevel);
   const setBedOption = useAppStore((s) => s.setBedOption);
+  const lighting = useAppStore((s) => s.design.lighting);
+  const toggleLight = useAppStore((s) => s.toggleLight);
   const issues = useChecks();
+  const [slot, setSlot] = useState<string | null>(null);
 
   if (selectedId?.startsWith('fixture:')) return <FixtureInfo id={selectedId.slice(8)} />;
   if (!it) {
@@ -80,6 +86,9 @@ export function Inspector() {
   const cat = catalogById(it.catalogId);
   const mine = issues.filter((i) => i.itemId === it.id);
   const locked = !!it.locked;
+  const isWall = cat.mount === 'wall';
+  const slots = Object.keys(it.colors);
+  const curSlot = slot && slots.includes(slot) ? slot : slots[0];
 
   return (
     <div className="space-y-5 pb-6" data-testid="inspector">
@@ -89,6 +98,17 @@ export function Inspector() {
         className="h-11 w-full rounded-lg border border-transparent bg-transparent px-1 text-lg font-bold outline-none hover:border-[var(--border)] focus:border-[var(--accent)]"
         aria-label="이름"
       />
+      <p className="-mt-3 px-1 text-[11px] text-[var(--muted)]">
+        {MOUNT_LABEL[cat.mount]}
+        {cat.mount === 'surface' && ' · 테이블·서랍장 위로 끌어다 놓으면 높이가 자동으로 맞춰져요'}
+        {isWall && ' · 가장 가까운 벽에 붙어요'}
+        {cat.mount === 'ceiling' && ' · 천장에 매달려요'}
+      </p>
+      {cat.isLight && (
+        <button className={`btn w-full ${isLightOn(lighting, it.id) ? 'btn-accent' : ''}`} onClick={() => toggleLight(it.id)} aria-pressed={isLightOn(lighting, it.id)}>
+          {isLightOn(lighting, it.id) ? '💡 켜짐 — 눌러서 끄기' : '불 꺼짐 — 눌러서 켜기'}
+        </button>
+      )}
       {mine.length > 0 && (
         <ul className="space-y-1 rounded-xl bg-[var(--danger-soft)] p-3 text-[13px] text-[var(--danger)]">
           {mine.map((i) => (
@@ -102,6 +122,11 @@ export function Inspector() {
           <CmInput label="세로 D" value={it.size.d} disabled={locked || !cat.resizable} onCommit={(d) => update(it.id, { size: { ...it.size, d } })} />
           <CmInput label="높이 H" value={it.size.h} disabled={locked || !cat.resizable || cat.bedOptions} onCommit={(h) => update(it.id, { size: { ...it.size, h } })} />
         </div>
+        {isWall && (
+          <div className="flex gap-2 pt-1">
+            <CmInput label="바닥에서 높이" value={it.y ?? cat.defaultY ?? 1.2} min={0} max={350} disabled={locked} onCommit={(y) => update(it.id, { y })} />
+          </div>
+        )}
         {cat.bedOptions && (
           <div className="space-y-2 pt-1">
             <Segmented<FrameOption>
@@ -117,7 +142,26 @@ export function Inspector() {
           </div>
         )}
       </Section>
-      <Section title={`회전 ${Math.round(it.rotationDeg)}°`}>
+      {it.photo && (
+        <Section title="사진 모양">
+          <Segmented<'cutout' | 'box'>
+            label="사진 모양"
+            value={it.photo.mode}
+            onChange={(mode) => update(it.id, { photo: { ...it.photo!, mode } })}
+            options={[
+              { value: 'cutout', label: '사진 세우기' },
+              { value: 'box', label: '상자에 붙이기' },
+            ]}
+          />
+        </Section>
+      )}
+      {slots.length > 0 && !it.photo && (
+        <Section title="색·재질">
+          {slots.length > 1 && <Segmented label="부분" value={curSlot} onChange={setSlot} options={slots.map((k) => ({ value: k, label: SLOT_LABEL[k] ?? k }))} />}
+          <ColorPicker label={SLOT_LABEL[curSlot] ?? curSlot} value={it.colors[curSlot]} palette={MATERIAL_PRESETS} onChange={(hex) => update(it.id, { colors: { ...it.colors, [curSlot]: hex } })} />
+        </Section>
+      )}
+      {!isWall && <Section title={`회전 ${Math.round(it.rotationDeg)}°`}>
         <div className="flex items-center gap-2">
           <button className="btn" disabled={locked} onClick={() => rotate(it.id, -90)} aria-label="왼쪽으로 90도">
             ⟲ 90°
@@ -137,7 +181,7 @@ export function Inspector() {
             90° ⟳
           </button>
         </div>
-      </Section>
+      </Section>}
       <Section title="층">
         <Segmented value={it.level} label="층" onChange={(l) => !locked && moveToLevel(it.id, l)} options={[{ value: 'ground', label: LEVEL_NAME.ground }, { value: 'loft', label: LEVEL_NAME.loft }]} />
       </Section>

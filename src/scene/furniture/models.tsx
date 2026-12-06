@@ -1,7 +1,10 @@
 // 파라메트릭 가구 모델 — 박스·라운드박스·실린더 조합. 로컬 좌표: 가운데 정렬, 바닥 y=0, 정면 = +z
 import { RoundedBox } from '@react-three/drei';
-import type { ReactNode } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useMemo, type ReactNode } from 'react';
+import * as THREE from 'three';
 import type { PlacedItem } from '../../data/design';
+import { LIGHT_POWER } from '../Lights';
 
 interface P {
   w: number;
@@ -9,7 +12,15 @@ interface P {
   h: number;
   c: Record<string, string>;
   it: PlacedItem;
+  /** 조명 가구: 켜짐 여부와 빛 색 */
+  on?: boolean;
+  light?: string;
 }
+
+/** 켜진 갓: 은은하게 빛나는 재질 */
+const glow = (color: string, on?: boolean, light?: string, intensity = 0.9) => (
+  <meshStandardMaterial color={color} roughness={0.9} emissive={on ? light ?? '#ffe2b8' : '#000000'} emissiveIntensity={on ? intensity : 0} />
+);
 
 const mat = (color: string, roughness = 0.75, metalness = 0) => <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />;
 
@@ -355,15 +366,270 @@ function DryingRack({ w, d, h, c }: P) {
   );
 }
 
-function FloorLamp({ w, h, c }: P) {
+function FloorLamp({ w, h, c, on, light }: P) {
   const shadeH = Math.min(0.32, h * 0.2);
   return (
     <group>
       <Cyl y0={0} y1={0.03} rt={w * 0.42} color={c.body} m={0.4} r={0.4} seg={32} />
       <Cyl y0={0.03} y1={h - shadeH * 0.6} rt={0.012} color={c.body} m={0.4} r={0.4} />
-      <Cyl y0={h - shadeH} y1={h} rt={w * 0.36} rb={w * 0.5} color={c.fabric} r={0.95} seg={32} />
+      <mesh position={[0, h - shadeH / 2, 0]} castShadow>
+        <cylinderGeometry args={[w * 0.36, w * 0.5, shadeH, 32, 1, true]} />
+        {glow(c.fabric, on, light)}
+      </mesh>
+      {on && <pointLight position={[0, h - shadeH * 0.6, 0]} intensity={LIGHT_POWER.lamp} distance={5} decay={1.7} color={light} />}
     </group>
   );
+}
+
+function TableLamp({ w, h, c, on, light }: P) {
+  const shadeH = h * 0.42;
+  return (
+    <group>
+      <mesh position={[0, (h - shadeH) * 0.45, 0]} castShadow receiveShadow>
+        <sphereGeometry args={[w * 0.3, 24, 16]} />
+        {mat(c.body, 0.35)}
+      </mesh>
+      <Cyl y0={(h - shadeH) * 0.7} y1={h - shadeH * 0.5} rt={0.008} color="#8c8f92" m={0.6} r={0.3} />
+      <mesh position={[0, h - shadeH / 2, 0]} castShadow>
+        <cylinderGeometry args={[w * 0.32, w * 0.5, shadeH, 32, 1, true]} />
+        {glow(c.fabric, on, light)}
+      </mesh>
+      {on && <pointLight position={[0, h - shadeH * 0.6, 0]} intensity={LIGHT_POWER.lamp * 0.7} distance={3.5} decay={1.7} color={light} />}
+    </group>
+  );
+}
+
+/** 천장에 매달린 펜던트: h = 줄 길이 포함 */
+function Pendant({ w, h, c, on, light }: P) {
+  const shadeH = Math.min(0.24, h * 0.5);
+  return (
+    <group>
+      <Cyl y0={shadeH} y1={h} rt={0.004} color={c.body} seg={8} />
+      <Cyl y0={h - 0.015} y1={h} rt={0.05} color={c.body} seg={16} />
+      <mesh position={[0, shadeH / 2, 0]} castShadow>
+        <cylinderGeometry args={[w * 0.12, w * 0.5, shadeH, 32, 1, true]} />
+        <meshStandardMaterial color={c.body} roughness={0.5} metalness={0.3} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.03, 0]}>
+        <sphereGeometry args={[0.045, 16, 12]} />
+        <meshStandardMaterial color="#ffffff" emissive={on ? light : '#000000'} emissiveIntensity={on ? 2 : 0} />
+      </mesh>
+      {on && <pointLight position={[0, -0.05, 0]} intensity={LIGHT_POWER.pendant} distance={5} decay={1.7} color={light} />}
+    </group>
+  );
+}
+
+function LedBar({ w, d, h, c, on, light }: P) {
+  return (
+    <group>
+      <mesh position={[0, h / 2, 0]}>
+        <boxGeometry args={[w, h, d]} />
+        <meshStandardMaterial color={c.body} emissive={on ? light : '#000000'} emissiveIntensity={on ? 2.2 : 0} />
+      </mesh>
+      {on && <pointLight position={[0, h / 2, 0.15]} intensity={LIGHT_POWER.led * Math.max(1, w)} distance={2.5} decay={1.5} color={light} />}
+    </group>
+  );
+}
+
+function Monitor({ w, d, h, c }: P) {
+  return (
+    <group>
+      <B cz={-d * 0.1} w={w * 0.35} d={d * 0.7} y0={0} y1={0.012} color={c.body} m={0.4} r={0.4} />
+      <B cz={-d * 0.25} w={0.04} d={0.03} y0={0.012} y1={h * 0.55} color={c.body} m={0.4} r={0.4} />
+      <B cz={-d * 0.15} w={w} d={0.025} y0={h * 0.3} y1={h} color={c.body} r={0.35} />
+      <B cz={-d * 0.15 + 0.013} w={w - 0.014} d={0.002} y0={h * 0.3 + 0.008} y1={h - 0.008} color="#16181b" r={0.08} m={0.3} />
+    </group>
+  );
+}
+
+function Rug({ w, d, h, c }: P) {
+  return (
+    <group>
+      <RB cy={h / 2} w={w} d={d} h={Math.max(h, 0.008)} radius={0.004} color={c.fabric} r={1} />
+      {/* 테두리 띠 */}
+      <B w={w - 0.16} d={d - 0.16} y0={h} y1={h + 0.001} color={shade(c.fabric, -0.08)} r={1} />
+      <B w={w - 0.2} d={d - 0.2} y0={h + 0.001} y1={h + 0.002} color={c.fabric} r={1} />
+    </group>
+  );
+}
+
+function RugRound({ w, d, h, c }: P) {
+  const r = Math.min(w, d) / 2;
+  return (
+    <group>
+      <Cyl y0={0} y1={Math.max(h, 0.008)} rt={r} color={c.fabric} r={1} seg={48} />
+      <Cyl y0={h} y1={h + 0.001} rt={r * 0.82} color={shade(c.fabric, -0.08)} r={1} seg={48} />
+      <Cyl y0={h + 0.001} y1={h + 0.002} rt={r * 0.76} color={c.fabric} r={1} seg={48} />
+    </group>
+  );
+}
+
+/** 커튼: 양옆으로 걷힌 주름 커튼 + 레일 */
+function Curtain({ w, d, h, c }: P) {
+  const panelW = Math.max(0.2, w * 0.2);
+  const folds = Math.max(4, Math.round(panelW / 0.07));
+  const fw = panelW / folds;
+  return (
+    <group>
+      <mesh position={[0, h - 0.02, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.012, 0.012, w, 12]} />
+        {mat('#9a9590', 0.4, 0.6)}
+      </mesh>
+      {[-1, 1].map((side) =>
+        Array.from({ length: folds }, (_, i) => (
+          <mesh key={`${side}${i}`} position={[side * (w / 2 - panelW + fw * (i + 0.5)), (h - 0.04) / 2, (i % 2 ? 0.25 : -0.25) * d]} castShadow receiveShadow>
+            <boxGeometry args={[fw * 1.15, h - 0.04, d * 0.35]} />
+            {mat(c.fabric, 0.95)}
+          </mesh>
+        )),
+      )}
+      {/* 속커튼(반투명) */}
+      <mesh position={[0, (h - 0.04) / 2, -d * 0.4]}>
+        <planeGeometry args={[w - panelW * 2, h - 0.06]} />
+        <meshStandardMaterial color="#ffffff" transparent opacity={0.28} roughness={1} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** 화분: 화분 + 잎 덩어리 (크기에 따라 잎 수가 달라진다) */
+function Plant({ w, d, h, c }: P) {
+  const potH = Math.min(0.32, h * 0.3);
+  const potR = Math.min(w, d) * 0.32;
+  const leaves = useMemo(() => {
+    let seed = Math.round(h * 1000) + 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n = h > 1 ? 14 : h > 0.5 ? 9 : 5;
+    return Array.from({ length: n }, (_, i) => {
+      const a = i * 2.4 + rnd();
+      const t = 0.35 + rnd() * 0.65;
+      return {
+        x: Math.cos(a) * (w * 0.32) * t,
+        z: Math.sin(a) * (d * 0.32) * t,
+        y: potH + (h - potH) * (0.35 + rnd() * 0.5),
+        s: Math.min(w, d) * (0.16 + rnd() * 0.1),
+        g: ['#4f7a4a', '#5f8d53', '#3f6a40', '#6b9a5c'][i % 4],
+      };
+    });
+  }, [w, d, h, potH]);
+  return (
+    <group>
+      <Cyl y0={0} y1={potH} rt={potR} rb={potR * 0.8} color={c.body} r={0.8} seg={28} />
+      <Cyl y0={potH - 0.02} y1={potH} rt={potR * 0.92} color="#5a4636" r={1} seg={28} />
+      <Cyl y0={potH} y1={potH + (h - potH) * 0.55} rt={0.01} color="#5b6b3c" seg={8} />
+      {leaves.map((l, i) => (
+        <mesh key={i} position={[l.x, l.y, l.z]} scale={[1, 0.7, 1]} castShadow receiveShadow>
+          <icosahedronGeometry args={[l.s, 1]} />
+          <meshStandardMaterial color={l.g} roughness={0.8} flatShading />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function WallTv({ w, d, h, c }: P) {
+  return (
+    <group>
+      <B w={w} d={d} y0={0} y1={h} color={c.body} r={0.35} />
+      <B cz={d / 2 + 0.001} w={w - 0.012} d={0.002} y0={0.006} y1={h - 0.006} color="#111214" r={0.08} m={0.3} />
+    </group>
+  );
+}
+
+function WallShelf({ w, d, h, c }: P) {
+  return (
+    <group>
+      <B w={w} d={d} y0={0} y1={h} color={c.body} r={0.6} />
+      <B cx={-w * 0.3} w={0.1} d={d * 0.7} y0={h} y1={h + 0.14} color="#d9d3c7" r={0.9} />
+      <B cx={-w * 0.18} w={0.03} d={d * 0.7} y0={h} y1={h + 0.2} color="#6d7f8c" r={0.9} />
+      <B cx={-w * 0.14} w={0.025} d={d * 0.7} y0={h} y1={h + 0.18} color="#b9a27f" r={0.9} />
+      <Cyl x={w * 0.28} y0={h} y1={h + 0.09} rt={0.04} color="#e8e2d8" />
+      <mesh position={[w * 0.28, h + 0.13, 0]} castShadow>
+        <icosahedronGeometry args={[0.06, 1]} />
+        <meshStandardMaterial color="#5f8d53" flatShading roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+function Frame({ w, d, h, c }: P) {
+  const f = Math.min(0.03, w * 0.08);
+  return (
+    <group>
+      <B w={w} d={d} y0={0} y1={h} color={c.body} r={0.5} />
+      <B cz={d / 2 + 0.001} w={w - 2 * f} d={0.002} y0={f} y1={h - f} color="#f3f0ea" r={0.9} />
+      <B cz={d / 2 + 0.002} w={(w - 2 * f) * 0.6} d={0.002} y0={h * 0.25} y1={h * 0.75} color="#d9c2a3" r={0.9} />
+      <B cx={w * 0.08} cz={d / 2 + 0.003} w={(w - 2 * f) * 0.3} d={0.002} y0={h * 0.4} y1={h * 0.62} color="#8a9b88" r={0.9} />
+    </group>
+  );
+}
+
+function Mirror({ w, d, h, c }: P) {
+  const f = 0.025;
+  return (
+    <group>
+      <B w={w} d={d} y0={0} y1={h} color={c.body} r={0.5} />
+      <mesh position={[0, h / 2, d / 2 + 0.001]}>
+        <planeGeometry args={[w - 2 * f, h - 2 * f]} />
+        <meshStandardMaterial color="#e6edf0" metalness={1} roughness={0.04} />
+      </mesh>
+    </group>
+  );
+}
+
+// ── 사진으로 만든 물건 ──
+const photoCache = new Map<string, THREE.Texture>();
+function usePhotoTexture(src: string) {
+  const invalidate = useThree((s) => s.invalidate);
+  const tex = useMemo(() => {
+    const hit = photoCache.get(src);
+    if (hit) return hit;
+    // 화면은 변화가 있을 때만 그리므로(demand) 사진이 다 읽히면 한 번 다시 그린다
+    const t = new THREE.TextureLoader().load(src, () => invalidate());
+    t.colorSpace = THREE.SRGBColorSpace;
+    photoCache.set(src, t);
+    return t;
+  }, [src, invalidate]);
+  return tex;
+}
+
+function Photo({ w, d, h, c, it }: P) {
+  const photo = it.photo;
+  const tex = usePhotoTexture(photo?.src ?? '');
+  if (!photo) return <Box w={w} d={d} h={h} c={c} it={it} />;
+  if (photo.mode === 'box') {
+    return (
+      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w, h, d]} />
+        <meshStandardMaterial attach="material-0" color={photo.avg} roughness={0.8} />
+        <meshStandardMaterial attach="material-1" color={photo.avg} roughness={0.8} />
+        <meshStandardMaterial attach="material-2" color={photo.avg} roughness={0.8} />
+        <meshStandardMaterial attach="material-3" color={photo.avg} roughness={0.8} />
+        <meshStandardMaterial attach="material-4" map={tex} roughness={0.8} />
+        <meshStandardMaterial attach="material-5" color={photo.avg} roughness={0.8} />
+      </mesh>
+    );
+  }
+  // 배경을 지운 사진을 세운다 + 바닥에 옅은 그림자
+  return (
+    <group>
+      <mesh position={[0, h / 2, 0]} castShadow>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial map={tex} transparent alphaTest={0.4} side={THREE.DoubleSide} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[w * 0.95, Math.max(0.05, d * 0.95)]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.12} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** 색을 조금 어둡게(-) / 밝게(+) */
+function shade(hex: string, amt: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.round(Math.min(255, Math.max(0, v + 255 * amt))).toString(16).padStart(2, '0');
+  return `#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`;
 }
 
 const MODELS: Record<string, (p: P) => ReactNode> = {
@@ -388,10 +654,23 @@ const MODELS: Record<string, (p: P) => ReactNode> = {
   circulator: Circulator,
   dryingRack: DryingRack,
   floorLamp: FloorLamp,
+  tableLamp: TableLamp,
+  pendant: Pendant,
+  ledBar: LedBar,
+  monitor: Monitor,
+  rug: Rug,
+  rugRound: RugRound,
+  curtain: Curtain,
+  plant: Plant,
+  wallTv: WallTv,
+  wallShelf: WallShelf,
+  frame: Frame,
+  mirror: Mirror,
+  photo: Photo,
   custom: Box,
 };
 
-export function FurnitureModel({ item, model }: { item: PlacedItem; model: string }) {
+export function FurnitureModel({ item, model, on, light }: { item: PlacedItem; model: string; on?: boolean; light?: string }) {
   const M = MODELS[model] ?? Box;
-  return <M w={item.size.w} d={item.size.d} h={item.size.h} c={item.colors} it={item} />;
+  return <M w={item.size.w} d={item.size.d} h={item.size.h} c={item.colors} it={item} on={on} light={light} />;
 }

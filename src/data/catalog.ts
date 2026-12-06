@@ -15,9 +15,16 @@ export interface CatalogItem {
   isLight?: boolean;
   /** 매트리스 등: 프레임·토퍼 옵션 사용 */
   bedOptions?: boolean;
+  /** 벽 부착형: 바닥에서 기본 높이(m) */
+  defaultY?: number;
+  /** 처음 놓을 위치: 'window' = 창 가운데 */
+  defaultAt?: 'window';
 }
 
-export const CATEGORIES = ['침대·수면', '소파·좌식', '테이블', '책상·의자', '수납', '가전·IT', '조명'] as const;
+export const SLOT_LABEL: Record<string, string> = { body: '본체', fabric: '패브릭', metal: '금속·다리' };
+export const MOUNT_LABEL: Record<Mount, string> = { floor: '바닥', wall: '벽 부착', surface: '올려놓기', ceiling: '천장' };
+
+export const CATEGORIES = ['침대·수면', '소파·좌식', '테이블', '책상·의자', '수납', '가전·IT', '조명', '러그·커튼·식물', '벽 부착'] as const;
 
 const WOOD = '#c8a27a';
 const WHITE = '#f2f0ec';
@@ -89,21 +96,46 @@ export const CATALOG: CatalogItem[] = [
   c('tv-stand', '수납', '거실장', [140, 40, 45], 'lowCabinet', { body: WOOD }),
   c('storage-box', '수납', '수납박스', [40, 30, 25], 'box', { body: '#e6e1d8' }),
 
-  c('tv-43', '가전·IT', 'TV 43" (스탠드)', [97, 20, 62], 'tv', { body: BLACK }),
-  c('tv-55', '가전·IT', 'TV 55" (스탠드)', [123, 25, 76], 'tv', { body: BLACK }),
+  c('tv-43', '가전·IT', 'TV 43" (스탠드)', [97, 20, 62], 'tv', { body: BLACK }, { mount: 'surface' }),
+  c('tv-55', '가전·IT', 'TV 55" (스탠드)', [123, 25, 76], 'tv', { body: BLACK }, { mount: 'surface' }),
+  c('monitor-27', '가전·IT', '모니터 27"', [61, 20, 45], 'monitor', { body: BLACK }, { mount: 'surface' }),
   c('pc', '가전·IT', 'PC 본체', [20, 45, 45], 'box', { body: BLACK }),
   c('air-purifier', '가전·IT', '공기청정기', [30, 30, 60], 'purifier', { body: '#f4f4f2' }),
   c('circulator', '가전·IT', '서큘레이터', [35, 35, 80], 'circulator', { body: '#f4f4f2' }),
   c('drying-rack', '가전·IT', '빨래건조대(펼침)', [150, 55, 100], 'dryingRack', { metal: '#d9dbdd' }),
 
   c('floor-lamp', '조명', '플로어 스탠드', [35, 35, 160], 'floorLamp', { body: BLACK, fabric: '#f3ece0' }, { isLight: true }),
+  c('table-lamp', '조명', '테이블 램프', [25, 25, 45], 'tableLamp', { body: '#d8c8b0', fabric: '#f3ece0' }, { isLight: true, mount: 'surface' }),
+  c('pendant', '조명', '펜던트 조명', [35, 35, 60], 'pendant', { body: BLACK }, { isLight: true, mount: 'ceiling' }),
+  c('led-bar', '조명', '간접 LED 바', [100, 3, 3], 'ledBar', { body: '#f4f4f2' }, { isLight: true, mount: 'wall', defaultY: 2.0 }),
+
+  c('rug-rect', '러그·커튼·식물', '러그 160×230', [160, 230, 1], 'rug', { fabric: '#d8cbb5' }, { tags: ['soft', 'rug'] }),
+  c('rug-small', '러그·커튼·식물', '러그 120×180', [120, 180, 1], 'rug', { fabric: '#d8cbb5' }, { tags: ['soft', 'rug'] }),
+  c('rug-round', '러그·커튼·식물', '원형 러그 Ø120', [120, 120, 1], 'rugRound', { fabric: '#d8cbb5' }, { tags: ['soft', 'rug'] }),
+  c('curtain', '러그·커튼·식물', '커튼 (창 폭)', [240, 12, 280], 'curtain', { fabric: '#ece4d7' }, { mount: 'wall', defaultY: 0.02, defaultAt: 'window', tags: ['soft', 'curtain'] }),
+  c('plant-large', '러그·커튼·식물', '큰 화분 (몬스테라)', [50, 50, 130], 'plant', { body: '#e8e2d8' }),
+  c('plant-mid', '러그·커튼·식물', '중간 화분', [35, 35, 75], 'plant', { body: '#e8e2d8' }),
+  c('plant-small', '러그·커튼·식물', '작은 화분 (올려놓기)', [16, 16, 28], 'plant', { body: '#e8e2d8' }, { mount: 'surface' }),
+
+  c('tv-wall-55', '벽 부착', '벽걸이 TV 55"', [123, 5, 71], 'wallTv', { body: BLACK }, { mount: 'wall', defaultY: 0.9 }),
+  c('wall-shelf', '벽 부착', '벽 선반', [80, 20, 4], 'wallShelf', { body: OAK }, { mount: 'wall', defaultY: 1.5 }),
+  c('frame-large', '벽 부착', '액자 50×70', [50, 3, 70], 'frame', { body: BLACK }, { mount: 'wall', defaultY: 1.3 }),
+  c('frame-small', '벽 부착', '액자 30×40', [30, 3, 40], 'frame', { body: OAK }, { mount: 'wall', defaultY: 1.4 }),
+  c('mirror', '벽 부착', '전신 거울', [50, 3, 150], 'mirror', { body: OAK }, { mount: 'wall', defaultY: 0.3 }),
 ];
 
 /** 직접 입력한 물건(박스) */
 export const CUSTOM_ID = 'custom-box';
 export const CUSTOM_ITEM: CatalogItem = c(CUSTOM_ID, '수납', '직접 입력', [50, 50, 50], 'custom', { body: '#d9d4cb' });
 
-export const catalogById = (id: string): CatalogItem => (id === CUSTOM_ID ? CUSTOM_ITEM : CATALOG.find((i) => i.id === id) ?? CUSTOM_ITEM);
+/** 사진으로 만든 물건 (오늘의집 등에서 받은 사진 + 치수) */
+export const PHOTO_ID = 'photo-item';
+export const PHOTO_ITEM: CatalogItem = c(PHOTO_ID, '수납', '사진 물건', [60, 40, 80], 'photo', {});
+
+export const catalogById = (id: string): CatalogItem =>
+  id === CUSTOM_ID ? CUSTOM_ITEM : id === PHOTO_ID ? PHOTO_ITEM : CATALOG.find((i) => i.id === id) ?? CUSTOM_ITEM;
+
+export const isSoft = (cat: CatalogItem) => cat.tags.includes('soft');
 
 /** 매트리스 높이 = 매트리스 25 + 프레임 + 토퍼 */
 export const FRAME_ADD = { none: 0, low: 0.1, normal: 0.35 } as const;

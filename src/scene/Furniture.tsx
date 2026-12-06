@@ -1,11 +1,15 @@
 // 배치한 가구: 그리기, 탭 선택, 드래그 이동, 선택 표시(치수·거리·플로팅 버튼)
 import { Html, Line } from '@react-three/drei';
-import { useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import type { Group } from 'three';
+import { isWallCut } from './Walls';
 import { Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { catalogById } from '../data/catalog';
-import type { PlacedItem } from '../data/design';
+import { isLightOn, type PlacedItem } from '../data/design';
+import { kelvinToHex } from '../data/presets';
+import { baseY } from '../lib/mounts';
 import { useChecks } from '../store/useChecks';
 import { distancesFor } from '../lib/distances';
 import { deriveFloorplan } from '../lib/floorplanGeometry';
@@ -45,7 +49,8 @@ export function DragManager() {
         const s = useAppStore.getState();
         const it = s.design.items.find((i) => i.id === id);
         if (!it) return null;
-        const y = (it.level === 'loft' ? deriveFloorplan(s.floorplan).loftFloorY : 0) + it.size.h * 0.6;
+        const ctx = levelCtx(s.floorplan, deriveFloorplan(s.floorplan), it.level);
+        const y = ctx.floorY + baseY(it, s.design.items, ctx) + it.size.h * 0.6;
         const v = new Vector3(it.x, y, it.z).project(camera);
         const r = gl.domElement.getBoundingClientRect();
         return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
@@ -102,17 +107,27 @@ export function DragManager() {
 const dragState = { current: null as null | { id: string; pointerId: number; floorY: number; ox: number; oz: number; sx: number; sy: number; moved: boolean } };
 const startDrag = { current: null as null | ((e: PointerEvent, it: PlacedItem, floorY: number) => void) };
 
-function Item({ it, floorY, bad }: { it: PlacedItem; floorY: number; bad: boolean }) {
+function Item({ it, floorY, y, bad, on, light }: { it: PlacedItem; floorY: number; y: number; bad: boolean; on?: boolean; light?: string }) {
   const select = useAppStore((s) => s.select);
   const cat = catalogById(it.catalogId);
+  const ref = useRef<Group>(null);
+  const cutaway = useAppStore((s) => s.cutaway);
+  const fp = useAppStore((s) => s.floorplan);
+  const dims = useMemo(() => deriveFloorplan(fp), [fp]);
+  // 벽에 건 물건: 그 벽이 컷어웨이로 숨겨지면 같이 숨긴다
+  const wall = cat.mount === 'wall' ? (({ 0: 'front', 90: 'left', 180: 'back', 270: 'right' }) as const)[Math.round(it.rotationDeg) as 0 | 90 | 180 | 270] : undefined;
+  useFrame(({ camera }) => {
+    if (!ref.current || !wall) return;
+    ref.current.visible = !(cutaway && isWallCut(camera.position, wall, dims.W, dims.D));
+  });
   const onDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(it.id);
     startDrag.current?.(e.nativeEvent, it, floorY);
   };
   return (
-    <group position={[it.x, floorY + (it.y ?? 0), it.z]} rotation={[0, (it.rotationDeg * Math.PI) / 180, 0]} onPointerDown={onDown} name={`item-${it.id}`}>
-      <FurnitureModel item={it} model={cat.model} />
+    <group ref={ref} position={[it.x, floorY + y, it.z]} rotation={[0, (it.rotationDeg * Math.PI) / 180, 0]} onPointerDown={onDown} name={`item-${it.id}`}>
+      <FurnitureModel item={it} model={cat.model} on={on} light={light} />
       {bad && (
         <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[it.size.w + 0.04, it.size.d + 0.04]} />
@@ -130,12 +145,17 @@ export function Furniture() {
   const d = useMemo(() => deriveFloorplan(fp), [fp]);
   const issues = useChecks();
   const bad = useMemo(() => new Set(issues.filter((i) => i.severity === 'red').map((i) => i.itemId)), [issues]);
+  const lighting = useAppStore((s) => s.design.lighting);
+  const light = kelvinToHex(lighting.colorTempK);
+  const ctxs = useMemo(() => ({ ground: levelCtx(fp, d, 'ground'), loft: levelCtx(fp, d, 'loft') }), [fp, d]);
   const visible = items.filter((it) => (levelView === 'ground' ? it.level === 'ground' : levelView === 'loft' ? it.level === 'loft' : true));
   return (
     <group>
-      {visible.map((it) => (
-        <Item key={it.id} it={it} floorY={it.level === 'loft' ? d.loftFloorY : 0} bad={bad.has(it.id)} />
-      ))}
+      {visible.map((it) => {
+        const ctx = ctxs[it.level];
+        const isLight = catalogById(it.catalogId).isLight;
+        return <Item key={it.id} it={it} floorY={ctx.floorY} y={baseY(it, items, ctx)} bad={bad.has(it.id)} on={isLight && isLightOn(lighting, it.id)} light={light} />;
+      })}
       <Selection />
       <Guides />
     </group>
@@ -188,7 +208,7 @@ function Selection() {
   const it = items.find((i) => i.id === selectedId);
   if (!it) return null;
   const ctx = levelCtx(fp, d, it.level);
-  const floorY = ctx.floorY + (it.y ?? 0);
+  const floorY = ctx.floorY + baseY(it, items, ctx);
   const others = items.filter((o) => o.id !== it.id && o.level === it.level).map(footprintOf);
   const lines = distancesFor(footprintOf(it), ctx, others);
   const isBad = issues.some((i) => i.itemId === it.id && i.severity === 'red');

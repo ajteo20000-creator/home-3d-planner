@@ -40,9 +40,10 @@ src/tests     Vitest  ·  e2e/  Playwright
 3. 커밋 → 짧은 보고 + 사용자가 직접 눌러 볼 체크리스트 5줄 이내
 
 ## 진행 상황
-- [x] Phase 0 셋업 · [x] Phase 1 집 구조 · [x] Phase 2 가구 배치
-- [ ] Phase 3 꾸미기 · [ ] 4 판단 도구 · [ ] 5 플랜·공유
-- 모바일 탭바: 가구/보기/도면/체크 동작, 꾸미기는 Phase 3에서 연결. 플랜 탭은 Phase 5(지금은 '도면' 탭 자리).
+- [x] Phase 0 셋업 · [x] Phase 1 집 구조 · [x] Phase 2 가구 배치 · [x] Phase 3 꾸미기
+- [ ] 4 판단 도구 · [ ] 5 플랜·공유
+- 모바일 탭바: 가구/꾸미기/보기/도면/체크. 플랜 탭은 Phase 5(지금은 '도면' 탭 자리).
+- 앱 열기: claude.ai 아티팩트(`npm run build:artifact` → dist-artifact 전체 publish, 상대경로 빌드). main은 Phase 2까지 병합됨(사용자 승인 A).
 - GitHub Pages: 사용자가 저장소 공개 전환 선택(A). 설정 변경은 이 환경에서 API로 불가 → 사용자가 직접 Settings에서 공개 + Pages Source = GitHub Actions. 배포는 main 푸시 시.
 
 ## 디자인 톤
@@ -56,3 +57,11 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 검사 `lib/checks.ts`(겹침·벽/고정물 관통·천장 초과), 거리 `lib/distances.ts`, 스냅 `lib/placement.ts`(격자 5cm → 벽 8cm → 다른 가구 모서리 3cm).
 - 저장 스키마 v2(`design` 추가). 테스트 훅: `window.__home3d.itemScreen(id)`(Playwright가 3D 가구 화면 좌표를 얻는 용도).
 - 헤드리스 Chromium은 소프트웨어 렌더링이라 느림 → e2e는 고정 대기 대신 `expect.poll`로 자동저장을 기다린다.
+
+## 꾸미기 규칙 (Phase 3)
+- 데이터 `src/data/presets.ts`(바닥 마감 9종·벽 팔레트·재질 프리셋·스타일 프리셋 5종·kelvinToHex·daylight). 디자인에 `finishes`·`lighting` 추가 → 저장 스키마 v3(`normalizeDesign`이 기본값 채움). 품질 모드는 기기별 설정 `home3d:prefs`.
+- 붙이는 방식 `lib/mounts.ts`: floor / surface(중심 아래 가장 높은 바닥 가구 윗면, 러그 제외) / wall(가장 가까운 벽에 등, rot 0·90·180·270, 복층 난간 쪽 제외, 높이 `y` 직접 입력) / ceiling(천장고 − h). 높이는 저장하지 않고 `baseY()`로 매번 계산(벽 부착만 `y` 저장).
+- 러그·커튼은 tag `soft` → 겹침 검사·새 가구 피하기에서 제외. 고정물 관통은 높이 범위가 있으면 위아래로 비켜 있을 때 통과.
+- 벽에 건 물건은 그 벽이 컷어웨이로 숨겨지면 같이 숨김(`isWallCut`).
+- 조명: `scene/Lights.tsx`(햇빛·환경광 세기=시간대, 천장등 3개), 조명 가구는 모델 안에서 pointLight. 켜짐 = `lighting.lights[id] !== false`.
+- **사진으로 물건 만들기**(사용자 요청 추가 기능): `lib/photo.ts`가 브라우저에서 축소·단색 배경 flood-fill 제거·잘라내기 → dataURL을 `PlacedItem.photo`에 저장. 모양 cutout(세운 사진)/box(앞면에 사진). 링크 자동 수집은 서버가 없어 불가(사진 저장 후 업로드/붙여넣기).

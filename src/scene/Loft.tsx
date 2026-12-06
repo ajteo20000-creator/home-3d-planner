@@ -1,7 +1,9 @@
 // 복층: 슬래브(계단 개구부 자동), 앞쪽·왼쪽 수납, 난간
 import type { Floorplan } from '../data/floorplan';
 import type { DerivedFloorplan, Rect } from '../lib/floorplanGeometry';
-import { COLORS, getWoodTexture } from './materials';
+import type { Finishes } from '../data/design';
+import { useMemo } from 'react';
+import { COLORS, getFloorTexture } from './materials';
 import { Block, subtractRect, useRepeatTexture } from './primitives';
 import { useFixtureSelect } from './Furniture';
 
@@ -25,11 +27,12 @@ function Railing({ from, to, axis, at, y, h }: { from: number; to: number; axis:
   );
 }
 
-export function Loft({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
+export function Loft({ fp, d, finishes }: { fp: Floorplan; d: DerivedFloorplan; finishes: Finishes }) {
   const y0 = fp.heights.underLoftCeiling;
   const y1 = d.loftFloorY;
   const slabs: Rect[] = subtractRect(d.loftArea, d.stairOpening);
-  const wood = useRepeatTexture(getWoodTexture, d.W / 0.72, d.loftZ1 / 1.6);
+  const tex = useMemo(() => getFloorTexture(finishes.floor.loft), [finishes.floor.loft]);
+  const wood = useRepeatTexture(tex.get, d.W / tex.unit[0], d.loftZ1 / tex.unit[1]);
   const sh = fp.loft.storageHeight;
   const fs = d.loftFrontStorage;
   const ls = d.loftLeftStorage;
@@ -44,7 +47,7 @@ export function Loft({ fp, d }: { fp: Floorplan; d: DerivedFloorplan }) {
     <group name="loft">
       {slabs.map((r, i) => (
         <group key={i}>
-          <Block x0={r.x0} x1={r.x1} z0={r.z0} z1={r.z1} y0={y0} y1={y1 - 0.01} color="#f4f2ef" roughness={0.95} />
+          <Block x0={r.x0} x1={r.x1} z0={r.z0} z1={r.z1} y0={y0} y1={y1 - 0.01} color={finishes.ceiling} roughness={0.95} />
           <Block x0={r.x0} x1={r.x1} z0={r.z0} z1={r.z1} y0={y1 - 0.01} y1={y1} color="#ffffff" map={wood} roughness={0.7} />
         </group>
       ))}

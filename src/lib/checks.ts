@@ -1,10 +1,12 @@
 // 검증: 겹침 / 벽·고정물 관통 / 천장 초과 (SPEC 5-3 중 Phase 2 범위)
+import { catalogById, isSoft } from '../data/catalog';
 import type { PlacedItem } from '../data/design';
 import type { Floorplan } from '../data/floorplan';
 import { deriveFloorplan } from './floorplanGeometry';
 import { corners, obbOverlap, rectOverlap } from './geometry';
 import { levelCtx, type LevelCtx } from './levels';
 import { footprintOf } from './placement';
+import { baseY } from './mounts';
 import { mToCm } from './units';
 
 export type IssueKind = 'overlap' | 'fixture' | 'wall' | 'ceiling';
@@ -18,7 +20,8 @@ export interface Issue {
   message: string;
 }
 
-export const itemBase = (it: PlacedItem, ctx: LevelCtx) => ctx.floorY + (it.y ?? 0);
+/** 가구 밑면의 절대 높이 */
+export const itemBase = (it: PlacedItem, ctx: LevelCtx, items: PlacedItem[] = []) => ctx.floorY + baseY(it, items, ctx);
 
 /** 놓인 위치에서 가장 낮은 천장 (네 모서리 + 중심) */
 export function minCeiling(it: PlacedItem, ctx: LevelCtx): number {
@@ -35,14 +38,15 @@ export function runChecks(items: PlacedItem[], fp: Floorplan): Issue[] {
   items.forEach((it, i) => {
     const ctx = ctxs[it.level];
     const f = footprintOf(it);
-    const base = itemBase(it, ctx);
+    const base = itemBase(it, ctx, items);
     const top = base + it.size.h;
+    const soft = isSoft(catalogById(it.catalogId));
 
-    // 겹침: 같은 층, 위에서 본 OBB 겹침 + 높이 범위 겹침
+    // 겹침: 같은 층, 위에서 본 OBB 겹침 + 높이 범위 겹침 (러그·커튼은 겹쳐도 괜찮음)
     for (let j = i + 1; j < items.length; j++) {
       const o = items[j];
-      if (o.level !== it.level) continue;
-      const ob = itemBase(o, ctx);
+      if (soft || o.level !== it.level || isSoft(catalogById(o.catalogId))) continue;
+      const ob = itemBase(o, ctx, items);
       if (top <= ob + 0.002 || ob + o.size.h <= base + 0.002) continue;
       if (obbOverlap(f, footprintOf(o))) {
         issues.push({ id: `ov-${it.id}-${o.id}`, itemId: it.id, otherId: o.id, kind: 'overlap', severity: 'red', message: `${it.name}와(과) ${o.name}이(가) 겹쳐요` });
@@ -59,6 +63,8 @@ export function runChecks(items: PlacedItem[], fp: Floorplan): Issue[] {
     const hit = new Set<string>();
     for (const s of ctx.solids) {
       if (s.id === 'bathroom') continue;
+      // 높이 정보가 있으면 위아래로 비켜 있는 경우는 괜찮음 (예: 냉장고 위 벽 선반)
+      if (s.y0 !== undefined && s.y1 !== undefined && (top <= s.y0 + 0.002 || base >= s.y1 - 0.002)) continue;
       if (rectOverlap(f, s.rect) && !hit.has(s.name)) {
         hit.add(s.name);
         issues.push({ id: `fx-${it.id}-${s.id}`, itemId: it.id, kind: 'fixture', severity: 'red', message: `${it.name}이(가) ${s.name}과(와) 겹쳐요` });

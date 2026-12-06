@@ -7,6 +7,8 @@ import { deriveFloorplan } from '../lib/floorplanGeometry';
 import { useAppStore } from '../store/useAppStore';
 import { House } from './House';
 import { DragManager } from './Furniture';
+import { SceneLights } from './Lights';
+import * as THREE from 'three';
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
@@ -28,53 +30,26 @@ function CameraRig() {
   return null;
 }
 
-function Lights() {
-  const fp = useAppStore((s) => s.floorplan);
-  const d = useMemo(() => deriveFloorplan(fp), [fp]);
-  const mapSize = isMobile() ? 1024 : 2048;
-  return (
-    <>
-      <hemisphereLight args={['#fff8ef', '#b8ad9f', 0.35]} />
-      {/* 창 쪽(안쪽 벽)에서 들어오는 낮 햇빛 */}
-      <directionalLight
-        position={[d.W / 2 + 4, 9, d.D + 6]}
-        intensity={2.6}
-        color="#ffeedd"
-        castShadow
-        shadow-mapSize={[mapSize, mapSize]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-        shadow-camera-left={-6}
-        shadow-camera-right={6}
-        shadow-camera-top={6}
-        shadow-camera-bottom={-6}
-        shadow-camera-near={1}
-        shadow-camera-far={30}
-      >
-        <object3D attach="target" position={[d.W / 2, 0, d.D / 2]} />
-      </directionalLight>
-      {/* 실내 따뜻한 보조광 */}
-      <pointLight position={[d.W / 2, d.loftFloorY + 0.8, d.D * 0.7]} intensity={2.5} distance={8} color="#ffe6c4" />
-      <pointLight position={[d.W / 2, fp.heights.underLoftCeiling - 0.2, d.loftZ1 / 2]} intensity={1.2} distance={4} color="#ffe6c4" />
-    </>
-  );
-}
-
 export function Scene() {
   const fp = useAppStore((s) => s.floorplan);
+  const quality = useAppStore((s) => s.quality);
   const d = useMemo(() => deriveFloorplan(fp), [fp]);
+  // 품질: 절전 = 그림자 끄고 dpr 1 / 고품질 = 부드러운 그림자·큰 그림자맵 / 자동 = 기기에 맞게
+  const low = quality === 'low';
+  const shadowSize = quality === 'high' ? (isMobile() ? 2048 : 4096) : undefined;
   return (
     <Canvas
-      shadows
+      key={quality}
+      shadows={low ? false : { type: quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap }}
       frameloop="demand"
-      dpr={[1, 2]}
+      dpr={low ? 1 : [1, 2]}
       gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
       camera={{ position: isMobile() ? [-5.2, 10.5, d.D + 7.5] : [-3.6, 7.2, d.D + 4.8], fov: 40, near: 0.05, far: 100 }}
       style={{ touchAction: 'none' }}
       data-testid="scene-canvas"
       onPointerMissed={() => useAppStore.getState().select(null)}
     >
-      <Lights />
+      <SceneLights shadowSize={shadowSize} />
       <Environment resolution={128} frames={1}>
         <Lightformer form="rect" intensity={1.1} color="#fff1e0" position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[10, 10, 1]} />
         <Lightformer form="rect" intensity={0.7} color="#dfe9f5" position={[0, 2, 8]} scale={[8, 3, 1]} />

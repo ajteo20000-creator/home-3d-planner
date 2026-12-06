@@ -66,7 +66,7 @@ test('가구 추가 → 이동 → 회전 → 삭제, 직접 입력, 경고', as
 
   // 사려는 물건 직접 입력
   await openCatalog(page);
-  await page.getByRole('button', { name: /사려는 물건 직접 입력/ }).click();
+  await page.getByRole('button', { name: /치수로 입력/ }).click();
   await page.locator('[data-custom="이름"]').fill('이케아 서랍장');
   await page.locator('[data-custom="가로 W"]').fill('80');
   await page.locator('[data-custom="세로 D"]').fill('40');

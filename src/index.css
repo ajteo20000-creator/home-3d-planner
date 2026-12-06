@@ -253,3 +253,12 @@ canvas {
   fill: none;
   stroke-dasharray: 3 2;
 }
+.plan2d .item.rug rect.body {
+  fill: rgba(140, 120, 90, 0.08);
+  stroke: var(--plan-line);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+.plan2d .item.rug .front {
+  display: none;
+}

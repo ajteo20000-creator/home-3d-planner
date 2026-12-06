@@ -90,7 +90,7 @@ describe('저장 스키마 마이그레이션', () => {
   it('v1 데이터: 빠진 필드는 기본값으로, 가구 배치는 빈 목록으로', () => {
     const partial = { schemaVersion: 1, floorplan: { room: { width: 3.7 } }, confirmed: { 'room.width': true } };
     const m = migrate(partial)!;
-    expect(m.schemaVersion).toBe(2);
+    expect(m.schemaVersion).toBe(3);
     expect(m.floorplan.room.width).toBe(3.7);
     expect(m.floorplan.room.depth).toBe(5.7);
     expect(m.confirmed['room.width']).toBe(true);
@@ -100,6 +100,9 @@ describe('저장 스키마 마이그레이션', () => {
     const items = [{ id: 'a', catalogId: 'sofa-2', name: '소파', level: 'ground', x: 1, z: 4, rotationDeg: 0, size: { w: 1.5, d: 0.85, h: 0.8 }, colors: {}, owned: true }];
     const m = migrate({ schemaVersion: 2, floorplan: {}, confirmed: {}, design: { id: 'd', name: 'A', items, createdAt: '', updatedAt: '' } })!;
     expect(m.design.items).toHaveLength(1);
+    // v2 → v3: 꾸미기 기본값이 채워진다
+    expect(m.design.finishes.floor.ground).toBe('naturalOak');
+    expect(m.design.lighting.timeOfDay).toBe(13);
   });
   it('알 수 없는 데이터는 null', () => {
     expect(migrate({ foo: 1 })).toBeNull();

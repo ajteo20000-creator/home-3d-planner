@@ -7,6 +7,7 @@ import { FloorplanEditor } from './ui/FloorplanEditor';
 import { Inspector } from './ui/Inspector';
 import { MobileSheet } from './ui/MobileSheet';
 import { Plan2D } from './ui/Plan2D';
+import { StylePanel } from './ui/StylePanel';
 import { addAtView } from './ui/addAtView';
 import { useIsMobile } from './ui/useIsMobile';
 import { redo, undo, useAppStore, type Panel } from './store/useAppStore';
@@ -50,16 +51,16 @@ const dropProps = {
   },
 };
 
-// 모바일 탭바 (꾸미기는 Phase 3에서 연결)
+// 모바일 탭바 (플랜 탭은 Phase 5 — 지금은 '도면' 자리)
 const TABS: { id: Panel; label: string; icon: string; ready: boolean }[] = [
   { id: 'catalog', label: '가구', icon: '🛋', ready: true },
-  { id: null, label: '꾸미기', icon: '🎨', ready: false },
+  { id: 'style', label: '꾸미기', icon: '🎨', ready: true },
   { id: 'view', label: '보기', icon: '👁', ready: true },
   { id: 'floorplan', label: '도면', icon: '📐', ready: true },
   { id: 'checks', label: '체크', icon: '✓', ready: true },
 ];
 
-const SHEET_TITLE: Record<string, string> = { view: '보기', floorplan: '도면 설정', catalog: '가구 추가', inspector: '가구 속성', checks: '체크' };
+const SHEET_TITLE: Record<string, string> = { style: '꾸미기', view: '보기', floorplan: '도면 설정', catalog: '가구 추가', inspector: '가구 속성', checks: '체크' };
 
 export default function App() {
   const isMobile = useIsMobile();
@@ -112,6 +113,7 @@ export default function App() {
                 </div>
               )}
               {panel === 'floorplan' && <FloorplanEditor />}
+              {panel === 'style' && <StylePanel />}
               {panel === 'catalog' && <CatalogPanel onPicked={close} />}
               {panel === 'inspector' && <Inspector />}
               {panel === 'checks' && <ChecksPanel onPick={close} />}
@@ -142,7 +144,7 @@ export default function App() {
     );
   }
 
-  const right = panel === 'floorplan' ? 'floorplan' : panel === 'checks' ? 'checks' : selectedId ? 'inspector' : null;
+  const right = panel === 'floorplan' ? 'floorplan' : panel === 'checks' ? 'checks' : panel === 'style' ? 'style' : selectedId ? 'inspector' : null;
   return (
     <div className="flex h-full flex-col bg-[var(--bg)] text-[var(--text)]">
       <header className="flex h-14 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4">
@@ -158,6 +160,9 @@ export default function App() {
         <div className="flex-1" />
         <UndoRedo />
         <ChecksBadge onClick={() => setPanel(panel === 'checks' ? null : 'checks')} />
+        <button onClick={() => setPanel(panel === 'style' ? null : 'style')} aria-pressed={panel === 'style'} className={`btn whitespace-nowrap ${panel === 'style' ? 'btn-accent' : ''}`} data-testid="style-button">
+          🎨 꾸미기
+        </button>
         <button onClick={() => setPanel(panel === 'floorplan' ? null : 'floorplan')} aria-pressed={panel === 'floorplan'} className={`btn whitespace-nowrap ${panel === 'floorplan' ? 'btn-accent' : ''}`}>
           📐 도면 설정
         </button>
@@ -173,13 +178,14 @@ export default function App() {
         {right && (
           <aside className="w-[340px] shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--panel)] px-5 pt-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-bold">{right === 'floorplan' ? '도면 설정' : right === 'checks' ? '체크' : '가구 속성'}</h2>
+              <h2 className="text-base font-bold">{right === 'floorplan' ? '도면 설정' : right === 'checks' ? '체크' : right === 'style' ? '꾸미기' : '가구 속성'}</h2>
               <button className="icon-btn" aria-label="패널 닫기" onClick={() => (right === 'inspector' ? useAppStore.getState().select(null) : setPanel(null))}>
                 ✕
               </button>
             </div>
             {right === 'floorplan' && <FloorplanEditor />}
             {right === 'checks' && <ChecksPanel />}
+            {right === 'style' && <StylePanel />}
             {right === 'inspector' && <Inspector />}
           </aside>
         )}

@@ -43,8 +43,8 @@ src/tests     Vitest  ·  e2e/  Playwright
 - [x] Phase 0 셋업 · [x] Phase 1 집 구조 · [x] Phase 2 가구 배치 · [x] Phase 3 꾸미기
 - [ ] 4 판단 도구 · [ ] 5 플랜·공유
 - 모바일 탭바: 가구/꾸미기/보기/도면/체크. 플랜 탭은 Phase 5(지금은 '도면' 탭 자리).
-- 앱 열기: claude.ai 아티팩트(`npm run build:artifact` → dist-artifact 전체 publish, 상대경로 빌드). main은 Phase 2까지 병합됨(사용자 승인 A).
-- GitHub Pages: 사용자가 저장소 공개 전환 선택(A). 설정 변경은 이 환경에서 API로 불가 → 사용자가 직접 Settings에서 공개 + Pages Source = GitHub Actions. 배포는 main 푸시 시.
+- 앱 열기: claude.ai 아티팩트(`npm run build:artifact` → dist-artifact 전체 publish, 상대경로 빌드). main은 Phase 3까지 병합됨(사용자 승인 A).
+- GitHub Pages: 저장소 공개 + Pages Source = GitHub Actions 완료(2026-12-08). 주소 https://ajteo20000-creator.github.io/home-3d-planner/ · main 푸시 시 자동 배포. 이 환경에서는 github.io 접속이 막혀 있어 배포 확인은 deployments API로 한다.
 
 ## 디자인 톤
 - 포인트 컬러 = 딥 세이지 그린 `#2f6b5b`(다크 `#6fbfa9`). 사용자 지시: 회사 브랜드 컬러(레드) 쓰지 말 것. 빨강 `#e5484d`=경고, 노랑=주의, 파랑 `#3b82f6`=정렬 가이드선.

@@ -53,6 +53,18 @@ export function place(it: Item, x: number, z: number, s: Shop, grid = true): Ite
   return { ...it, x: f.x + dx, z: f.z + dz };
 }
 
+/** 지정한 벽에 붙인다: along = 벽을 따라간 위치(앞·안쪽 벽은 x, 옆벽은 z), y = 바닥부터 높이 */
+export function placeOnWall(it: Item, wall: Wall, along: number, y: number, s: Shop, grid = true): Item {
+  const hw = it.size.w / 2, hd = it.size.d / 2;
+  const a0 = grid ? snap(along) : along;
+  const ny = Math.round(clamp(y, 0, s.h - it.size.h) * 100) / 100;
+  if (wall === 'left' || wall === 'right') return { ...it, x: wall === 'left' ? hd : s.w - hd, z: clamp(a0, hw, s.d - hw), rot: wall === 'left' ? 90 : 270, y: ny };
+  return { ...it, x: clamp(a0, hw, s.w - hw), z: wall === 'front' ? hd : s.d - hd, rot: wall === 'front' ? 0 : 180, y: ny };
+}
+
+/** 외관 높이 범위(간판 띠·기둥) */
+export const facadeY = (it: Item, s: Shop, y: number) => Math.round(clamp(y, 0.3, s.h + FASCIA_EXTRA - it.size.h + 0.2) * 100) / 100;
+
 /** 이 매장 바닥에서 물건 밑면까지 높이 */
 export function baseY(it: Item, s: Shop): number {
   const m = mountOf(it.kind);

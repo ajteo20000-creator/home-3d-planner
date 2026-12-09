@@ -1,6 +1,6 @@
 // 미용실 3D 장면: 매장(유리 파사드·간판 띠·벽·천장) + 거리 + 조명(주간/야간) + 카메라 + 물건 드래그
 import { Edges, Environment, Lightformer, OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, events, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -36,6 +36,20 @@ function Cutaway({ shop }: { shop: Shop }) {
   return null;
 }
 
+/** 숨겨진(컷어웨이) 물건은 클릭되지 않게 */
+function isShown(o: THREE.Object3D | null): boolean {
+  for (let p = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+/** 벽·간판 띠: 뒤에 있는 물건이 벽을 뚫고 잡히지 않게 막는다(누르면 선택 해제) */
+const block = (e: ThreeEvent<PointerEvent>) => {
+  e.stopPropagation();
+  const s = useSalon.getState();
+  if (s.dragging) return;
+  s.select(null);
+  if (s.panel === 'item') s.setPanel(null);
+};
+
 // ── 매장 껍데기 ──
 function Floor({ shop }: { shop: Shop }) {
   const tex = useMemo(() => {
@@ -58,7 +72,7 @@ function WallBox({ wall, pos, size, color }: { wall: Wall; pos: [number, number,
   const ref = useCut(wall);
   return (
     <group ref={ref}>
-      <mesh position={pos} castShadow receiveShadow>
+      <mesh position={pos} castShadow receiveShadow onPointerDown={block}>
         <boxGeometry args={size} />
         <meshStandardMaterial color={color} roughness={0.9} />
       </mesh>
@@ -127,13 +141,13 @@ function Facade({ shop, night }: { shop: Shop; night: boolean }) {
   return (
     <group>
       {/* 간판 띠 (외벽) */}
-      <mesh position={[W / 2, (gt + top) / 2, -T / 2]} castShadow receiveShadow>
+      <mesh position={[W / 2, (gt + top) / 2, -T / 2]} castShadow receiveShadow onPointerDown={block}>
         <boxGeometry args={[W + 2 * T, top - gt, T]} />
         <meshStandardMaterial color={shop.fascia} roughness={0.6} />
       </mesh>
       {/* 양옆 기둥 */}
       {[-T / 2, W + T / 2].map((x) => (
-        <mesh key={x} position={[x, top / 2, -T / 2]} castShadow>
+        <mesh key={x} position={[x, top / 2, -T / 2]} castShadow onPointerDown={block}>
           <boxGeometry args={[T, top, T]} />
           <meshStandardMaterial color={shop.fascia} roughness={0.6} />
         </mesh>
@@ -251,7 +265,7 @@ function Neighbor({ x0, x1, top, color, night }: { x0: number; x1: number; top: 
   const w = x1 - x0, cx = (x0 + x1) / 2;
   return (
     <group>
-      <mesh position={[cx, top / 2, 0.6 - T]} castShadow receiveShadow>
+      <mesh position={[cx, top / 2, 0.6 - T]} castShadow receiveShadow onPointerDown={block}>
         <boxGeometry args={[w, top, 1.2]} />
         <meshStandardMaterial color={color} roughness={0.9} />
       </mesh>
@@ -363,23 +377,34 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
     if (e.button !== 0) return;
+    // 컷어웨이로 숨은 물건은 건너뛰고 그 뒤 물건이 잡히게
+    if (!isShown(e.eventObject)) return;
     e.stopPropagation();
     const st = useSalon.getState();
     st.select(it.id);
     st.setPanel('item');
     if (!beginDrag(it.id)) return;
     if (controls) controls.enabled = false;
-    // 끌 평면: 외관 = 앞벽 면, 그 외 = 물건 높이의 수평면
-    if (m === 'facade') plane.set(new THREE.Vector3(0, 0, 1), T);
+    // 끌 평면: 벽 물건 = 그 벽 면(좌우·위아래), 외관 = 앞벽 면(좌우·위아래), 바닥 = 바닥, 천장 = 천장 높이 수평면
+    const wall = m === 'wall' ? wallOf(it.rot) : null;
+    if (wall === 'left') plane.set(new THREE.Vector3(1, 0, 0), -it.x);
+    else if (wall === 'right') plane.set(new THREE.Vector3(1, 0, 0), -it.x);
+    else if (wall === 'front' || wall === 'back') plane.set(new THREE.Vector3(0, 0, 1), -it.z);
+    else if (m === 'facade') plane.set(new THREE.Vector3(0, 0, 1), -it.z);
     else plane.set(new THREE.Vector3(0, 1, 0), -(m === 'floor' ? 0 : y + it.size.h / 2));
+    const vertical = !!wall || m === 'facade';
     const start = e.ray.intersectPlane(plane, new THREE.Vector3());
-    const off = start ? { x: start.x - it.x, z: start.z - it.z } : { x: 0, z: 0 };
+    const off = start ? { x: start.x - it.x, z: start.z - it.z, y: start.y - y } : { x: 0, z: 0, y: 0 };
     const rect = gl.domElement.getBoundingClientRect();
+    const reach = Math.max(shop.w, shop.d) * 3;
     const move = (ev: PointerEvent) => {
       const ndc = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       if (!ray.ray.intersectPlane(plane, hit)) return;
-      dragTo(it.id, hit.x - off.x, m === 'facade' ? it.z : hit.z - off.z);
+      // 평면을 거의 옆에서 보면 점이 멀리 튄다 → 무시
+      if (hit.distanceTo(camera.position) > reach) return;
+      if (vertical) dragTo(it.id, hit.x - off.x, hit.z - off.z, hit.y - off.y);
+      else dragTo(it.id, hit.x - off.x, hit.z - off.z);
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
@@ -450,6 +475,7 @@ export function SalonScene() {
       camera={{ position: init.pos, fov: 42, near: 0.05, far: 200 }}
       style={{ touchAction: 'none' }}
       data-testid="salon-canvas"
+      events={(store) => ({ ...events(store), filter: (items) => items.filter((i) => isShown(i.object)) })}
       onPointerMissed={() => {
         const s = useSalon.getState();
         s.select(null);

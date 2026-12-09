@@ -114,7 +114,9 @@ export const entryOf = (kind: Kind) => CATALOG.find((c) => c.kind === kind)!;
 export const mountOf = (kind: Kind): Mount => entryOf(kind).mount;
 /** 겹쳐도 되는 것(바닥 표시·시트지) */
 export const isSoft = (kind: Kind) => kind === 'zone' || kind === 'sheet';
-export const hasImage = (kind: Kind) => ['poster', 'sheet', 'xbanner', 'cube', 'ledPanel', 'sign'].includes(kind);
+export const hasImage = (kind: Kind) => ['poster', 'sheet', 'xbanner', 'cube', 'ledPanel', 'sign', 'projSign', 'zone', 'counter'].includes(kind);
+/** 로고를 올릴 수 있는 것 */
+export const hasLogo = (kind: Kind) => ['sign', 'projSign', 'counter'].includes(kind);
 export const hasText = (kind: Kind) => ['neon', 'sign', 'projSign', 'zone'].includes(kind);
 export const isLight = (kind: Kind) => ['station', 'cube', 'ledPanel', 'neon', 'rail', 'ledLine', 'pendant', 'sign', 'projSign'].includes(kind);
 

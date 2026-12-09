@@ -1,10 +1,10 @@
 // 미용실 시안 UI: 물건 추가(카탈로그) · 선택한 물건 설정 · 매장 설정
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { FLOOR_FINISHES, WALL_PALETTE, type FloorFinishId } from '../data/presets';
-import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
+import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasLogo, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
 import { presetDataUrl } from './graphics';
 import { imageAspect, readImage, readLogo } from './images';
-import { checks } from './place';
+import { checks, wallOf } from './place';
 import { useSalon } from './store';
 
 const cm = (m: number) => Math.round(m * 100);
@@ -118,6 +118,10 @@ export function CatalogPanel() {
 }
 
 // ── 이미지 고르기 ──
+const IMAGE_TITLE: Partial<Record<Item['kind'], string>> = { sign: '간판 전체를 이미지로', projSign: '간판 면을 이미지로', counter: '앞면 그래픽', zone: '바닥 그래픽' };
+const FITTABLE: Item['kind'][] = ['poster', 'xbanner', 'sheet', 'ledPanel', 'zone', 'sign'];
+const OPTIONAL_IMAGE: Item['kind'][] = ['sign', 'projSign', 'counter', 'zone'];
+
 /** 이 시안에 올린 사진들(다른 물건에도 다시 쓰기) */
 function useMyImages() {
   const items = useSalon((s) => s.project.items);
@@ -134,8 +138,8 @@ function ImagePicker({ it }: { it: Item }) {
     const a = await imageAspect(src);
     const cur = useSalon.getState().project.items.find((i) => i.id === it.id);
     if (!cur) return;
-    // 큐브는 정사각, 그 외는 가로 길이를 두고 높이를 비율에 맞춤
-    if (cur.kind === 'cube') return;
+    // 가로 길이를 두고 높이(바닥 표시는 깊이)를 비율에 맞춤
+    if (cur.kind === 'zone') return update(it.id, { size: { ...cur.size, d: Math.max(0.3, Math.round((cur.size.w / a) * 100) / 100) } });
     update(it.id, { size: { ...cur.size, h: Math.max(0.1, Math.round((cur.size.w / a) * 100) / 100) } });
   };
   const onFile = async (f: File | undefined) => {
@@ -155,7 +159,23 @@ function ImagePicker({ it }: { it: Item }) {
     }
   };
   return (
-    <Section title="이미지" right={<button className="text-[11px] font-semibold text-[var(--accent)]" onClick={() => it.image && fitToImage(it.image)}>비율 맞추기</button>}>
+    <Section
+      title={IMAGE_TITLE[it.kind] ?? '이미지'}
+      right={
+        <div className="flex gap-3">
+          {FITTABLE.includes(it.kind) && it.image && (
+            <button className="text-[11px] font-semibold text-[var(--accent)]" onClick={() => fitToImage(it.image!)}>
+              사진 비율로 크기 맞추기
+            </button>
+          )}
+          {OPTIONAL_IMAGE.includes(it.kind) && it.image && (
+            <button className="text-[11px] font-semibold text-[var(--muted)]" onClick={() => update(it.id, { image: undefined })} data-testid="clear-image">
+              이미지 빼기
+            </button>
+          )}
+        </div>
+      }
+    >
       <div className="grid grid-cols-5 gap-1.5">
         {IMAGE_PRESETS.map((p) => (
           <button key={p.id} onClick={() => update(it.id, { image: `preset:${p.id}` })} className={`overflow-hidden rounded-lg border ${it.image === `preset:${p.id}` ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`} title={p.name}>
@@ -192,6 +212,24 @@ function ImagePicker({ it }: { it: Item }) {
   );
 }
 
+/** 다른 간판·카운터에 올린 로고 다시 쓰기 */
+function MyLogos({ it }: { it: Item }) {
+  const items = useSalon((s) => s.project.items);
+  const update = useSalon((s) => s.update);
+  const logos = useMemo(() => [...new Set(items.map((i) => i.logo).filter((v): v is string => !!v && v !== it.logo))], [items, it.logo]);
+  if (!logos.length) return null;
+  return (
+    <div className="flex items-center gap-1" data-testid="my-logos">
+      <span className="text-[11px] text-[var(--muted)]">같은 로고:</span>
+      {logos.slice(0, 3).map((src, k) => (
+        <button key={k} onClick={() => update(it.id, { logo: src, image: undefined })} className="h-7 rounded-md border border-[var(--border)] bg-white px-1">
+          <img src={src} alt="로고" className="h-5 object-contain" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── 간판 로고 ──
 function LogoPicker({ it }: { it: Item }) {
   const update = useSalon((s) => s.update);
@@ -209,7 +247,7 @@ function LogoPicker({ it }: { it: Item }) {
     }
   };
   return (
-    <Section title="로고">
+    <Section title="로고" right={<MyLogos it={it} />}>
       <div className="flex items-center gap-2">
         <button
           onClick={() => file.current?.click()}
@@ -227,7 +265,7 @@ function LogoPicker({ it }: { it: Item }) {
       </div>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="logo-file" />
       {err && <p className="text-[12px] text-[var(--danger)]">{err}</p>}
-      <p className="text-[11px] text-[var(--muted)]">로고 + 매장명 간판이 돼요. 단색 배경 로고는 배경을 자동으로 지우고, 어두운 간판에선 로고의 검정 부분이 글자색으로 바뀌어요.</p>
+      <p className="text-[11px] text-[var(--muted)]">{it.kind === 'counter' ? '카운터 앞면에 로고가 붙어요.' : it.kind === 'projSign' ? '로고 아래에 글자가 들어가요(글자를 지우면 로고만).' : '로고 + 매장명 간판이 돼요.'} 단색 배경 로고는 배경을 자동으로 지우고, 어두운 간판에선 로고의 검정 부분이 글자색으로 바뀌어요.</p>
     </Section>
   );
 }
@@ -241,6 +279,7 @@ export function Inspector() {
   const rotate = useSalon((s) => s.rotate);
   const dup = useSalon((s) => s.duplicate);
   const remove = useSalon((s) => s.remove);
+  const moveToWall = useSalon((s) => s.moveToWall);
   if (!it) return <p className="text-sm text-[var(--muted)]">3D 화면에서 물건을 눌러 선택하세요.</p>;
   const m = mountOf(it.kind);
   const e = entryOf(it.kind);
@@ -267,6 +306,18 @@ export function Inspector() {
           {it.kind !== 'sheet' && <CmInput label={m === 'wall' || m === 'facade' ? '두께' : '깊이'} value={it.size.d} onCommit={sz('d')} testid="size-d" />}
           <CmInput label="높이" value={it.size.h} onCommit={sz('h')} min={1} testid="size-h" />
         </div>
+        {m === 'wall' && (
+          <div className="space-y-1">
+            <p className="text-[11px] text-[var(--muted)]">붙일 벽 (화면에서 끌면 이 벽을 따라 좌우·위아래로 움직여요)</p>
+            <div className="grid grid-cols-4 gap-1" data-testid="wall-buttons">
+              {(['front', 'back', 'right', 'left'] as Wall[]).map((w) => (
+                <button key={w} onClick={() => moveToWall(it.id, w)} className={`rounded-lg border py-1.5 text-[12px] ${wallOf(it.rot) === w ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]' : 'border-[var(--border)]'}`}>
+                  {WALL_LABEL[w]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {(m === 'wall' || m === 'facade') && (
           <div className="flex gap-2">
             <CmInput label="바닥에서 높이" value={it.y ?? 1.2} min={0} max={600} onCommit={(v) => update(it.id, { y: v })} testid="mount-y" />
@@ -285,15 +336,15 @@ export function Inspector() {
         )}
       </Section>
       {hasImage(it.kind) && <ImagePicker it={it} />}
-      {it.kind === 'sign' && <LogoPicker it={it} />}
+      {hasLogo(it.kind) && <LogoPicker it={it} />}
       {hasText(it.kind) && (
         <Section title="글자">
           <input value={it.text ?? ''} onChange={(ev) => update(it.id, { text: ev.target.value })} placeholder="문구" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" data-testid="item-text" />
           {it.kind === 'sign' && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
           <Swatches value={it.textColor ?? '#ffffff'} colors={TEXT_COLORS} onPick={(c) => update(it.id, { textColor: c })} />
-          {it.kind === 'sign' && it.image && (
+          {(it.kind === 'sign' || it.kind === 'projSign' || it.kind === 'zone') && it.image && (
             <button className="text-[12px] font-semibold text-[var(--accent)]" onClick={() => update(it.id, { image: undefined })}>
-              이미지 빼고 글자 간판으로
+              이미지 빼고 글자로
             </button>
           )}
         </Section>

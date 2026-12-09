@@ -1,7 +1,7 @@
 // 미용실 3D 시안: 템플릿·부착 규칙·검사
 import { describe, expect, it } from 'vitest';
 import { damageDoctorZone, makeItem, template, TEMPLATES } from '../salon/data';
-import { baseY, checks, glassTop, place, T } from '../salon/place';
+import { baseY, checks, facadeY, glassTop, place, placeOnWall, T } from '../salon/place';
 
 describe('매장 템플릿', () => {
   for (const t of TEMPLATES) {
@@ -62,5 +62,29 @@ describe('부착 규칙', () => {
     const solo = template('solo').shop;
     const zone = damageDoctorZone(solo).map((i) => place(i, i.x, i.z, solo, false));
     expect([...checks(zone, solo).values()].flat()).toEqual([]);
+  });
+});
+
+describe('끌어 옮기기 규칙', () => {
+  const { shop } = template('small');
+  it('벽 물건은 붙은 벽을 벗어나지 않고 벽을 따라·위아래로만 움직인다', () => {
+    const p = place(makeItem('poster'), shop.w, 3, shop); // 오른쪽 벽
+    const moved = placeOnWall(p, 'right', 50, 9, shop); // 멀리·높이 끌어도
+    expect(moved.rot).toBe(270);
+    expect(moved.x).toBeCloseTo(shop.w - p.size.d / 2);
+    expect(moved.z).toBeLessThanOrEqual(shop.d - p.size.w / 2 + 1e-9);
+    expect((moved.y ?? 0) + p.size.h).toBeLessThanOrEqual(shop.h + 1e-9);
+    expect(placeOnWall(p, 'right', 4, -3, shop).y).toBe(0);
+  });
+  it('다른 벽으로 옮기면 방향도 그 벽에 맞춘다', () => {
+    const p = place(makeItem('poster'), shop.w, 3, shop);
+    const b = placeOnWall(p, 'back', shop.w / 2, 1.2, shop);
+    expect(b.rot).toBe(180);
+    expect(b.z).toBeCloseTo(shop.d - p.size.d / 2);
+  });
+  it('간판은 위아래로 움직여도 간판 띠 근처에 머문다', () => {
+    const s = makeItem('projSign');
+    expect(facadeY(s, shop, -5)).toBeCloseTo(0.3);
+    expect(facadeY(s, shop, 50)).toBeLessThan(shop.h + 1);
   });
 });

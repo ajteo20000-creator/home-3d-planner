@@ -282,7 +282,17 @@ function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpe
     g.fillRect(0, 0, w, h);
     g.fillStyle = s.fg;
     const logo = s.logo ? logoFor(s.logo, s.bg, s.fg) : null;
-    if (logo) {
+    if (logo && w / h < 1.4) {
+      // 정사각에 가까운 면(돌출 간판): 로고 위, 글자 아래
+      const text = s.text.trim();
+      const lh0 = logo.height, lw0 = logo.width;
+      const boxH = h * (text ? 0.5 : 0.72), boxW = w * 0.8;
+      const k = Math.min(boxW / lw0, boxH / lh0);
+      const lw = lw0 * k, lh = lh0 * k;
+      const ly = text ? h * 0.1 + (boxH - lh) / 2 : (h - lh) / 2;
+      g.drawImage(logo, (w - lw) / 2, ly, lw, lh);
+      if (text) fitText(g, text, w / 2, h * 0.8, w * 0.86, h * 0.22, 800);
+    } else if (logo) {
       // [로고] | 매장명  (보내 주신 포스터처럼)
       const lw0 = logo.width, lh0 = logo.height;
       const lh = h * 0.62, lw = Math.min(w * 0.34, (lw0 / lh0) * lh);

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { temporal } from 'zundo';
 import { obbOverlap } from '../lib/geometry';
 import { damageDoctorZone, defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type TemplateId } from './data';
-import { fp, place } from './place';
+import { facadeY, fp, place, placeOnWall, wallOf } from './place';
 
 export const STORAGE_KEY = 'salon3d:v1';
 export const SCHEMA = 1;
@@ -46,6 +46,7 @@ interface State {
   remove: (id: string) => void;
   duplicate: (id: string) => void;
   rotate: (id: string, delta: number) => void;
+  moveToWall: (id: string, wall: import('./data').Wall) => void;
   select: (id: string | null) => void;
   setPanel: (p: Panel) => void;
   goCamera: (p: CameraPreset) => void;
@@ -121,6 +122,14 @@ export const useSalon = create<State>()(
         const rot = (((it.rot + delta) % 360) + 360) % 360;
         get().update(id, place({ ...it, rot }, it.x, it.z, s.project.shop, false));
       },
+      moveToWall: (id, wall) => {
+        const s = get();
+        const it = s.project.items.find((i) => i.id === id);
+        if (!it || mountOf(it.kind) !== 'wall') return;
+        const shop = s.project.shop;
+        const along = wall === 'left' || wall === 'right' ? shop.d / 2 : shop.w / 2;
+        get().update(id, placeOnWall(it, wall, along, it.y ?? 1.2, shop, false));
+      },
       select: (selectedId) => set({ selectedId }),
       setPanel: (panel) => set({ panel }),
       goCamera: (preset) => set((s) => ({ camera: { preset, n: s.camera.n + 1 } })),
@@ -176,9 +185,20 @@ export function beginDrag(id: string) {
   useSalon.setState({ dragging: true });
   return true;
 }
-export function dragTo(id: string, x: number, z: number) {
+export function dragTo(id: string, x: number, z: number, y?: number) {
   const s = useSalon.getState();
-  const items = s.project.items.map((it) => (it.id === id ? place(it, x, z, s.project.shop) : it));
+  const shop = s.project.shop;
+  const items = s.project.items.map((it) => {
+    if (it.id !== id) return it;
+    const m = mountOf(it.kind);
+    // 벽 물건: 붙어 있는 벽을 벗어나지 않고 벽을 따라 + 위아래로
+    if (m === 'wall') {
+      const wall = wallOf(it.rot);
+      return placeOnWall(it, wall, wall === 'left' || wall === 'right' ? z : x, y ?? it.y ?? 1.2, shop);
+    }
+    if (m === 'facade') return place({ ...it, y: y === undefined ? it.y : facadeY(it, shop, y) }, x, z, shop);
+    return place(it, x, z, shop);
+  });
   useSalon.setState({ project: { ...s.project, items } });
 }
 export function endDrag(id: string) {
@@ -190,7 +210,7 @@ export function endDrag(id: string) {
   if (!cur || !o) return void useSalon.temporal.getState().resume();
   useSalon.setState({ project: { ...s.project, items: s.project.items.map((i) => (i.id === id ? o : i)) } });
   useSalon.temporal.getState().resume();
-  if (cur.x !== o.x || cur.z !== o.z || cur.rot !== o.rot) s.update(id, { x: cur.x, z: cur.z, rot: cur.rot });
+  if (cur.x !== o.x || cur.z !== o.z || cur.rot !== o.rot || cur.y !== o.y) s.update(id, { x: cur.x, z: cur.z, rot: cur.rot, y: cur.y });
 }
 
 export { entryOf };

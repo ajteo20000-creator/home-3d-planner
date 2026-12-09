@@ -154,13 +154,31 @@ function Sofa({ it, w, d, h }: P) {
 }
 
 function Counter({ it, w, d, h }: P) {
+  const fh = h - 0.12;
+  const img = useCoverTexture(it.image, w / fh);
+  const logo = useImageTexture(it.logo);
+  const la = logo?.image && (logo.image as HTMLImageElement).width ? (logo.image as HTMLImageElement).width / (logo.image as HTMLImageElement).height : 2;
+  const lw = Math.min(w * 0.6, fh * 0.45 * la);
   return (
     <group>
       <B w={w} d={d} y0={0.04} y1={h - 0.03} color={it.color} r={0.45} />
       <B w={w + 0.04} d={d + 0.04} y0={h - 0.03} y1={h} color="#e9e4dc" r={0.35} />
       <B w={w - 0.04} d={d - 0.04} y0={0} y1={0.04} color="#2a2b2d" />
-      {/* 앞면 포인트 띠 */}
-      <B z={d / 2 + 0.002} w={w} d={0.004} y0={h * 0.55} y1={h * 0.55 + 0.06} color={it.color2 ?? '#E8002D'} r={0.4} />
+      {/* 앞면: 이미지(전면 그래픽) > 로고 > 포인트 띠 */}
+      {img ? (
+        <mesh position={[0, 0.06 + fh / 2, d / 2 + 0.002]}>
+          <planeGeometry args={[w, fh]} />
+          <meshStandardMaterial map={img} roughness={0.5} />
+        </mesh>
+      ) : (
+        <B z={d / 2 + 0.002} w={w} d={0.004} y0={h * 0.55} y1={h * 0.55 + 0.06} color={it.color2 ?? '#E8002D'} r={0.4} />
+      )}
+      {!img && logo && (
+        <mesh position={[0, h * 0.32, d / 2 + 0.003]}>
+          <planeGeometry args={[lw, lw / la]} />
+          <meshStandardMaterial map={logo} transparent roughness={0.5} />
+        </mesh>
+      )}
       {/* 모니터·카드단말 */}
       <B x={-w * 0.2} z={-d * 0.15} w={0.4} d={0.02} y0={h + 0.06} y1={h + 0.3} color="#1d1e20" r={0.3} />
       <B x={-w * 0.2} z={-d * 0.15} w={0.03} d={0.03} y0={h} y1={h + 0.08} color="#1d1e20" />
@@ -429,7 +447,7 @@ function Pendant({ it, w, h, night }: P) {
 
 // ── 간판·외관 ──
 function Sign({ it, w, d, h, night }: P) {
-  const img = useImageTexture(it.image);
+  const img = useCoverTexture(it.image, (w - 0.02) / (h - 0.02));
   const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo }), [it.text, it.sub, it.color, it.textColor, w, h, it.logo]);
   const on = it.on !== false;
   const tex = img ?? txt;
@@ -446,7 +464,9 @@ function Sign({ it, w, d, h, night }: P) {
 }
 
 function ProjSign({ it, w, d, h, night }: P) {
-  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', bg: it.color, fg: it.textColor ?? '#ffffff', aspect: d / h }), [it.text, it.color, it.textColor, d, h]);
+  const img = useCoverTexture(it.image, (d - 0.08) / (h - 0.02));
+  const text = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', bg: it.color, fg: it.textColor ?? '#ffffff', aspect: d / h, logo: it.logo }), [it.text, it.color, it.textColor, d, h, it.logo]);
+  const txt = img ?? text;
   const on = it.on !== false;
   return (
     <group>
@@ -463,7 +483,9 @@ function ProjSign({ it, w, d, h, night }: P) {
 }
 
 function Zone({ it, w, d }: P) {
-  const tex = useMemo(() => textTexture({ style: 'zone', text: it.text || ' ', bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / d }), [it.text, it.color, it.textColor, w, d]);
+  const img = useCoverTexture(it.image, w / d);
+  const txtTex = useMemo(() => textTexture({ style: 'zone', text: it.text || ' ', bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / d }), [it.text, it.color, it.textColor, w, d]);
+  const tex = img ?? txtTex;
   // 바닥에 누운 표시: 정면(+z) 쪽이 글자 아래쪽
   return (
     <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

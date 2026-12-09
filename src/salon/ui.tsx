@@ -1,0 +1,354 @@
+// 미용실 시안 UI: 물건 추가(카탈로그) · 선택한 물건 설정 · 매장 설정
+import { useRef, useState, type ReactNode } from 'react';
+import { FLOOR_FINISHES, WALL_PALETTE, type FloorFinishId } from '../data/presets';
+import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
+import { presetDataUrl } from './graphics';
+import { imageAspect, readImage } from './images';
+import { checks } from './place';
+import { useSalon } from './store';
+
+const cm = (m: number) => Math.round(m * 100);
+
+export function CmInput({ label, value, onCommit, min = 1, max = 2000, testid }: { label: string; value: number; onCommit: (m: number) => void; min?: number; max?: number; testid?: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [err, setErr] = useState(false);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft);
+    if (Number.isFinite(n) && n >= min && n <= max) {
+      setErr(false);
+      if (Math.round(n) !== cm(value)) onCommit(Math.round(n) / 100);
+    } else setErr(true);
+    setDraft(null);
+  };
+  return (
+    <label className="flex min-w-0 flex-1 flex-col text-[11px] text-[var(--muted)]">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        value={draft ?? String(cm(value))}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        className={`mt-0.5 h-10 w-full rounded-lg border bg-[var(--input)] px-2 text-right text-sm tabular-nums text-[var(--text)] outline-none focus:border-[var(--accent)] ${err ? 'border-[var(--danger)]' : 'border-[var(--border)]'}`}
+        data-testid={testid}
+      />
+    </label>
+  );
+}
+
+export const Section = ({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) => (
+  <section className="space-y-2">
+    <div className="flex items-center justify-between">
+      <h3 className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--muted)]">
+        <span className="h-3 w-[3px] rounded-full bg-[var(--accent)]" />
+        {title}
+      </h3>
+      {right}
+    </div>
+    {children}
+  </section>
+);
+
+function Swatches({ value, colors, onPick, testid }: { value: string; colors: string[]; onPick: (c: string) => void; testid?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid={testid}>
+      {colors.map((c) => (
+        <button
+          key={c}
+          aria-label={c}
+          onClick={() => onPick(c)}
+          className={`h-7 w-7 rounded-full border ${value.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--panel)]' : ''}`}
+          style={{ background: c, borderColor: 'var(--border)' }}
+        />
+      ))}
+      <label className="relative h-7 w-7 cursor-pointer overflow-hidden rounded-full border border-dashed border-[var(--muted)] text-center text-[13px] leading-7 text-[var(--muted)]" title="직접 고르기">
+        +
+        <input type="color" value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
+      </label>
+    </div>
+  );
+}
+
+const BODY_COLORS = ['#ffffff', '#f2f0ec', BRAND.beige, '#cfc6b8', '#8a8580', '#2a2b2d', '#1d1e20', BRAND.deep, BRAND.red];
+const TEXT_COLORS = ['#ffffff', '#1d1e20', BRAND.red, '#ff2d55', '#ffd166', '#7cf2ff', BRAND.beige];
+const LIGHT_COLORS = ['#fff1d6', '#ffe2b8', '#ffffff', '#e6f0ff', '#ff6a80', '#7cf2ff'];
+
+// ── 물건 추가 ──
+export function CatalogPanel() {
+  const add = useSalon((s) => s.add);
+  const addZone = useSalon((s) => s.addZoneSet);
+  const setPanel = useSalon((s) => s.setPanel);
+  const pick = (fn: () => void) => {
+    fn();
+    setPanel('item');
+  };
+  return (
+    <div className="space-y-4" data-testid="catalog">
+      <button
+        onClick={() => pick(addZone)}
+        className="w-full rounded-2xl p-3 text-left text-white shadow-sm"
+        style={{ background: `linear-gradient(120deg, ${BRAND.deep}, ${BRAND.red})` }}
+        data-testid="add-zone-set"
+      >
+        <div className="text-[15px] font-extrabold tracking-tight">＋ 데미지닥터 존 세트</div>
+        <div className="mt-0.5 text-[12px] opacity-85">바닥 표시 · 벽 그래픽 · 네온 · 큐브 LED · 진열장 · 레일 조명 한 번에</div>
+      </button>
+      {CATEGORIES.map((cat) => (
+        <Section key={cat} title={cat}>
+          <div className="grid grid-cols-2 gap-1.5">
+            {CATALOG.filter((c) => c.category === cat).map((c) => (
+              <button key={c.kind} onClick={() => pick(() => add(c.kind))} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2 text-left hover:border-[var(--accent)]" data-testid={`add-${c.kind}`}>
+                <div className="text-[13px] font-semibold">{c.name}</div>
+                <div className="text-[11px] leading-tight text-[var(--muted)]">{c.desc}</div>
+                <div className="mt-0.5 text-[10px] tabular-nums text-[var(--muted)]">
+                  {c.cm[0]}×{c.cm[1]}×{c.cm[2]}cm
+                </div>
+              </button>
+            ))}
+          </div>
+        </Section>
+      ))}
+      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+        3D 화면에서 물건을 끌어 옮겨요. 벽 물건(포스터·시트지·네온·전광판)은 가장 가까운 벽에, 간판은 매장 앞 간판 띠에 자동으로 붙어요.
+      </p>
+    </div>
+  );
+}
+
+// ── 이미지 고르기 ──
+function ImagePicker({ it }: { it: Item }) {
+  const update = useSalon((s) => s.update);
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const fitToImage = async (src: string) => {
+    const a = await imageAspect(src);
+    const cur = useSalon.getState().project.items.find((i) => i.id === it.id);
+    if (!cur) return;
+    // 큐브는 정사각, 그 외는 가로 길이를 두고 높이를 비율에 맞춤
+    if (cur.kind === 'cube') return;
+    update(it.id, { size: { ...cur.size, h: Math.max(0.1, Math.round((cur.size.w / a) * 100) / 100) } });
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const { src } = await readImage(f);
+      update(it.id, { image: src });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (file.current) file.current.value = '';
+    }
+  };
+  return (
+    <Section title="이미지" right={<button className="text-[11px] font-semibold text-[var(--accent)]" onClick={() => it.image && fitToImage(it.image)}>비율 맞추기</button>}>
+      <div className="grid grid-cols-5 gap-1.5">
+        {IMAGE_PRESETS.map((p) => (
+          <button key={p.id} onClick={() => update(it.id, { image: `preset:${p.id}` })} className={`overflow-hidden rounded-lg border ${it.image === `preset:${p.id}` ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`} title={p.name}>
+            <img src={presetDataUrl(p.id)} alt={p.name} className="aspect-square w-full object-cover" />
+          </button>
+        ))}
+        <button onClick={() => file.current?.click()} className={`flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed text-[10px] leading-tight text-[var(--muted)] ${it.image && !it.image.startsWith('preset:') ? 'border-[var(--accent)]' : 'border-[var(--muted)]'}`} data-testid="upload-image">
+          {it.image && !it.image.startsWith('preset:') ? <img src={it.image} alt="" className="h-full w-full object-cover" /> : busy ? '읽는 중…' : <>📷<br />내 사진</>}
+        </button>
+      </div>
+      <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="image-file" />
+      {err && <p className="text-[12px] text-[var(--danger)]">{err}</p>}
+      <p className="text-[11px] text-[var(--muted)]">시안 이미지·제품 사진·영상 캡처를 올리면 그대로 붙어요.</p>
+    </Section>
+  );
+}
+
+// ── 선택한 물건 ──
+export function Inspector() {
+  const it = useSalon((s) => s.project.items.find((i) => i.id === s.selectedId));
+  const items = useSalon((s) => s.project.items);
+  const shop = useSalon((s) => s.project.shop);
+  const update = useSalon((s) => s.update);
+  const rotate = useSalon((s) => s.rotate);
+  const dup = useSalon((s) => s.duplicate);
+  const remove = useSalon((s) => s.remove);
+  if (!it) return <p className="text-sm text-[var(--muted)]">3D 화면에서 물건을 눌러 선택하세요.</p>;
+  const m = mountOf(it.kind);
+  const e = entryOf(it.kind);
+  const issues = checks(items, shop).get(it.id) ?? [];
+  const sz = (k: 'w' | 'd' | 'h') => (v: number) => update(it.id, { size: { ...it.size, [k]: v } });
+  return (
+    <div className="space-y-4" data-testid="inspector">
+      <div>
+        <input value={it.name} onChange={(ev) => update(it.id, { name: ev.target.value })} className="w-full bg-transparent text-base font-bold outline-none" data-testid="item-name" />
+        <p className="text-[11px] text-[var(--muted)]">
+          {e.name} · {({ floor: '바닥', wall: '벽 부착', ceiling: '천장', facade: '외관' } as const)[m]}
+        </p>
+      </div>
+      {issues.length > 0 && (
+        <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-300">
+          {issues.map((i, k) => (
+            <p key={k}>⚠ {i.message}</p>
+          ))}
+        </div>
+      )}
+      <Section title="크기 (cm)">
+        <div className="flex gap-2">
+          <CmInput label="가로" value={it.size.w} onCommit={sz('w')} testid="size-w" />
+          {it.kind !== 'sheet' && <CmInput label={m === 'wall' || m === 'facade' ? '두께' : '깊이'} value={it.size.d} onCommit={sz('d')} testid="size-d" />}
+          <CmInput label="높이" value={it.size.h} onCommit={sz('h')} min={1} testid="size-h" />
+        </div>
+        {(m === 'wall' || m === 'facade') && (
+          <div className="flex gap-2">
+            <CmInput label="바닥에서 높이" value={it.y ?? 1.2} min={0} max={600} onCommit={(v) => update(it.id, { y: v })} testid="mount-y" />
+            <div className="flex-1" />
+          </div>
+        )}
+        {(m === 'floor' || m === 'ceiling') && (
+          <div className="flex gap-2">
+            <button className="btn flex-1" onClick={() => rotate(it.id, 90)} data-testid="rotate">
+              ↻ 90° 회전
+            </button>
+            <button className="btn flex-1" onClick={() => rotate(it.id, 45)}>
+              ↻ 45°
+            </button>
+          </div>
+        )}
+      </Section>
+      {hasImage(it.kind) && <ImagePicker it={it} />}
+      {hasText(it.kind) && (
+        <Section title="글자">
+          <input value={it.text ?? ''} onChange={(ev) => update(it.id, { text: ev.target.value })} placeholder="문구" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" data-testid="item-text" />
+          {it.kind === 'sign' && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
+          <Swatches value={it.textColor ?? '#ffffff'} colors={TEXT_COLORS} onPick={(c) => update(it.id, { textColor: c })} />
+          {it.kind === 'sign' && it.image && (
+            <button className="text-[12px] font-semibold text-[var(--accent)]" onClick={() => update(it.id, { image: undefined })}>
+              이미지 빼고 글자 간판으로
+            </button>
+          )}
+        </Section>
+      )}
+      {it.kind !== 'neon' && (
+        <Section title={it.kind === 'sign' || it.kind === 'projSign' || it.kind === 'zone' ? '바탕 색' : '본체 색'}>
+          <Swatches value={it.color} colors={BODY_COLORS} onPick={(c) => update(it.id, { color: c })} />
+          {it.color2 !== undefined && (
+            <>
+              <p className="text-[11px] text-[var(--muted)]">{it.kind === 'counter' ? '포인트 띠' : '의자·보조 색'}</p>
+              <Swatches value={it.color2} colors={BODY_COLORS} onPick={(c) => update(it.id, { color2: c })} />
+            </>
+          )}
+        </Section>
+      )}
+      {isLight(it.kind) && (
+        <Section
+          title="불빛"
+          right={
+            <button
+              role="switch"
+              aria-checked={it.on !== false}
+              onClick={() => update(it.id, { on: it.on === false })}
+              className={`relative h-6 w-11 rounded-full transition ${it.on !== false ? 'bg-[var(--accent)]' : 'bg-[var(--subtle)]'}`}
+              data-testid="light-toggle"
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${it.on !== false ? 'left-[22px]' : 'left-0.5'}`} />
+            </button>
+          }
+        >
+          {it.lightColor !== undefined && <Swatches value={it.lightColor} colors={LIGHT_COLORS} onPick={(c) => update(it.id, { lightColor: c })} />}
+        </Section>
+      )}
+      <div className="flex gap-2 pt-1">
+        <button className="btn flex-1" onClick={() => dup(it.id)} data-testid="duplicate">
+          복제
+        </button>
+        <button className="btn flex-1 !text-[var(--danger)]" onClick={() => remove(it.id)} data-testid="delete">
+          삭제
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── 매장 설정 ──
+// 입구에서 들어오며 볼 때 기준 (x=0 벽이 오른쪽)
+const WALL_LABEL: Record<Wall, string> = { front: '앞(유리)', back: '안쪽 벽', left: '오른쪽 벽', right: '왼쪽 벽' };
+const FASCIA_COLORS = ['#2a2b2d', '#1d1e20', '#f3f1ed', BRAND.beige, BRAND.deep, BRAND.red, '#56483d'];
+
+export function ShopPanel() {
+  const shop = useSalon((s) => s.project.shop);
+  const tpl = useSalon((s) => s.project.template);
+  const night = useSalon((s) => s.project.night);
+  const setShop = useSalon((s) => s.setShop);
+  const setNight = useSalon((s) => s.setNight);
+  const apply = useSalon((s) => s.applyTemplate);
+  return (
+    <div className="space-y-5" data-testid="shop-panel">
+      <Section title="매장 템플릿">
+        <div className="space-y-1.5">
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => (t.id === tpl || confirm(`'${t.name}'으로 바꿀까요? 지금 배치는 사라져요. (되돌리기로 복구 가능)`)) && apply(t.id)}
+              className={`w-full rounded-xl border p-2.5 text-left ${t.id === tpl ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)]'}`}
+              data-testid={`tpl-${t.id}`}
+            >
+              <div className="text-[13px] font-bold">{t.name}</div>
+              <div className="text-[11px] text-[var(--muted)]">{t.desc}</div>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="매장 크기 (cm, 실내)">
+        <div className="flex gap-2">
+          <CmInput label="폭(정면)" value={shop.w} min={250} max={2000} onCommit={(w) => setShop({ w, doorX: Math.min(shop.doorX, w - shop.doorW / 2) })} testid="shop-w" />
+          <CmInput label="깊이" value={shop.d} min={300} max={3000} onCommit={(d) => setShop({ d })} testid="shop-d" />
+          <CmInput label="천장 높이" value={shop.h} min={220} max={500} onCommit={(h) => setShop({ h })} testid="shop-h" />
+        </div>
+        <div className="flex gap-2">
+          <CmInput label="출입문 위치(왼쪽부터)" value={shop.doorX} min={50} max={cm(shop.w) - 40} onCommit={(doorX) => setShop({ doorX })} />
+          <CmInput label="문 폭" value={shop.doorW} min={70} max={250} onCommit={(doorW) => setShop({ doorW })} />
+        </div>
+      </Section>
+      <Section title="바닥">
+        <div className="grid grid-cols-5 gap-1.5">
+          {(Object.keys(FLOOR_FINISHES) as FloorFinishId[]).map((id) => (
+            <button key={id} onClick={() => setShop({ floor: id })} className={`flex flex-col items-center gap-0.5 rounded-lg border p-1 text-[10px] ${shop.floor === id ? 'border-[var(--accent)]' : 'border-transparent'}`}>
+              <span className="h-7 w-full rounded" style={{ background: FLOOR_FINISHES[id].swatch }} />
+              {FLOOR_FINISHES[id].name}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="벽 색">
+        <Swatches value={shop.walls} colors={WALL_PALETTE.map((p) => p.hex)} onPick={(walls) => setShop({ walls })} />
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[12px]">
+          <span className="text-[var(--muted)]">포인트 벽</span>
+          {(['none', 'back', 'right', 'left'] as const).map((w) => (
+            <button
+              key={w}
+              onClick={() => setShop({ accent: w === 'none' ? undefined : { wall: w, color: shop.accent?.color ?? BRAND.beige } })}
+              className={`rounded-full border px-2.5 py-1 ${(shop.accent?.wall ?? 'none') === w ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)]'}`}
+            >
+              {w === 'none' ? '없음' : WALL_LABEL[w]}
+            </button>
+          ))}
+        </div>
+        {shop.accent && <Swatches value={shop.accent.color} colors={[BRAND.beige, '#e9e3da', BRAND.deep, BRAND.red, '#2a2b2d', ...WALL_PALETTE.slice(4, 8).map((p) => p.hex)]} onPick={(color) => setShop({ accent: { ...shop.accent!, color } })} />}
+      </Section>
+      <Section title="외관 간판 띠 색">
+        <Swatches value={shop.fascia} colors={FASCIA_COLORS} onPick={(fascia) => setShop({ fascia })} />
+      </Section>
+      <Section title="시간">
+        <div className="flex gap-2">
+          <button className={`btn flex-1 ${!night ? 'btn-accent' : ''}`} onClick={() => setNight(false)}>
+            ☀ 낮
+          </button>
+          <button className={`btn flex-1 ${night ? 'btn-accent' : ''}`} onClick={() => setNight(true)} data-testid="night-on">
+            🌙 밤 (간판·LED 점등)
+          </button>
+        </div>
+      </Section>
+    </div>
+  );
+}

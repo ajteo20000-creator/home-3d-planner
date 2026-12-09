@@ -1,0 +1,16 @@
+/* 미용실 시안 앱: 포인트 컬러 = Rray 브랜드 레드(은은하게) */
+:root {
+  --accent: #e8002d;
+  --accent-soft: rgba(232, 0, 45, 0.07);
+  --brand-deep: #3d0010;
+  --brand-beige: #cfcbbf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #ff3b5c;
+    --accent-soft: rgba(255, 59, 92, 0.12);
+  }
+  .btn-accent {
+    color: #fff;
+  }
+}

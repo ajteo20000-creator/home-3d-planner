@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: '/home-3d-planner/',
   plugins: [react(), tailwindcss()],
+  // 두 앱: 우리집 3D 꾸미기(/) + 미용실 3D 시안(/salon/)
+  build: { rollupOptions: { input: { main: 'index.html', salon: 'salon/index.html' } } },
   test: {
     include: ['src/**/*.test.ts'],
   },

@@ -1,0 +1,199 @@
+// 미용실 시안 상태 (zustand + zundo 되돌리기, localStorage 자동저장)
+import { create } from 'zustand';
+import { temporal } from 'zundo';
+import { obbOverlap } from '../lib/geometry';
+import { damageDoctorZone, defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type TemplateId } from './data';
+import { fp, place } from './place';
+
+export const STORAGE_KEY = 'salon3d:v1';
+export const SCHEMA = 1;
+
+export type CameraPreset = 'overview' | 'front' | 'inside' | 'top';
+export type Panel = null | 'add' | 'shop' | 'item';
+
+function load(): Project | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (!raw || raw.schema !== SCHEMA || !raw.project?.shop || !Array.isArray(raw.project.items)) return null;
+    return { ...defaultProject(), ...raw.project };
+  } catch {
+    return null;
+  }
+}
+
+/** 매장 크기에 맞춰 모든 물건 위치를 규칙대로 다시 맞춘다(템플릿 적용·크기 변경 후) */
+const settleAll = (items: Item[], shop: Shop) => items.map((it) => place(it, it.x, it.z, shop, false));
+
+const initial = load() ?? (() => {
+  const p = defaultProject();
+  return { ...p, items: settleAll(p.items, p.shop) };
+})();
+
+interface State {
+  project: Project;
+  selectedId: string | null;
+  dragging: boolean;
+  panel: Panel;
+  camera: { preset: CameraPreset; n: number }; // n: 같은 프리셋을 다시 눌러도 이동하도록
+  saveError: boolean;
+
+  applyTemplate: (id: TemplateId) => void;
+  setShop: (patch: Partial<Shop>) => void;
+  setNight: (night: boolean) => void;
+  add: (kind: Kind, at?: { x: number; z: number }) => string;
+  addZoneSet: () => void;
+  update: (id: string, patch: Partial<Item>) => void;
+  remove: (id: string) => void;
+  duplicate: (id: string) => void;
+  rotate: (id: string, delta: number) => void;
+  select: (id: string | null) => void;
+  setPanel: (p: Panel) => void;
+  goCamera: (p: CameraPreset) => void;
+}
+
+export const useSalon = create<State>()(
+  temporal(
+    (set, get) => ({
+      project: initial,
+      selectedId: null,
+      dragging: false,
+      panel: null,
+      camera: { preset: 'overview', n: 0 },
+      saveError: false,
+
+      applyTemplate: (id) => {
+        const t = template(id);
+        set((s) => ({ project: { ...s.project, template: id, shop: t.shop, items: settleAll(t.items, t.shop) }, selectedId: null }));
+        get().goCamera('overview');
+      },
+      setShop: (patch) =>
+        set((s) => {
+          const shop = { ...s.project.shop, ...patch };
+          return { project: { ...s.project, shop, items: settleAll(s.project.items, shop) } };
+        }),
+      setNight: (night) => set((s) => ({ project: { ...s.project, night } })),
+      add: (kind, at) => {
+        const s = get();
+        const shop = s.project.shop;
+        const m = mountOf(kind);
+        let x = at?.x ?? shop.w / 2, z = at?.z ?? shop.d / 2;
+        if (m === 'wall' && !at) {
+          // 벽 물건은 화면 가운데에서 가장 가까운 옆벽에
+          x = shop.w;
+          z = shop.d / 2;
+        }
+        let it = place(makeItem(kind), x, z, shop);
+        // 바닥 물건은 다른 가구와 안 겹치는 가까운 빈 자리로
+        if (m === 'floor') it = freeSpot(it, s.project.items, shop);
+        set({ project: { ...s.project, items: [...s.project.items, it] }, selectedId: it.id });
+        return it.id;
+      },
+      addZoneSet: () => {
+        const s = get();
+        const items = settleAll(damageDoctorZone(s.project.shop), s.project.shop);
+        set({ project: { ...s.project, items: [...s.project.items, ...items] }, selectedId: items[0].id });
+      },
+      update: (id, patch) =>
+        set((s) => ({
+          project: {
+            ...s.project,
+            items: s.project.items.map((it) => {
+              if (it.id !== id) return it;
+              const next = { ...it, ...patch };
+              // 크기가 바뀌면 벽·외관에 다시 붙인다
+              return patch.size ? place(next, next.x, next.z, s.project.shop, false) : next;
+            }),
+          },
+        })),
+      remove: (id) => set((s) => ({ project: { ...s.project, items: s.project.items.filter((i) => i.id !== id) }, selectedId: s.selectedId === id ? null : s.selectedId })),
+      duplicate: (id) => {
+        const s = get();
+        const src = s.project.items.find((i) => i.id === id);
+        if (!src) return;
+        let copy = place({ ...src, id: newId() }, src.x + 0.3, src.z + 0.3, s.project.shop);
+        if (mountOf(src.kind) === 'floor') copy = freeSpot(copy, s.project.items, s.project.shop);
+        set({ project: { ...s.project, items: [...s.project.items, copy] }, selectedId: copy.id });
+      },
+      rotate: (id, delta) => {
+        const s = get();
+        const it = s.project.items.find((i) => i.id === id);
+        if (!it || mountOf(it.kind) === 'wall' || mountOf(it.kind) === 'facade') return;
+        const rot = (((it.rot + delta) % 360) + 360) % 360;
+        get().update(id, place({ ...it, rot }, it.x, it.z, s.project.shop, false));
+      },
+      select: (selectedId) => set({ selectedId }),
+      setPanel: (panel) => set({ panel }),
+      goCamera: (preset) => set((s) => ({ camera: { preset, n: s.camera.n + 1 } })),
+    }),
+    {
+      limit: 100,
+      partialize: (s) => ({ project: s.project }),
+      equality: (a, b) => a.project === b.project,
+    },
+  ),
+);
+
+/** 다른 바닥 가구와 안 겹치는 가장 가까운 자리 (5cm 나선 탐색) */
+function freeSpot(it: Item, items: Item[], shop: Shop): Item {
+  if (isSoft(it.kind)) return it;
+  const others = items.filter((o) => mountOf(o.kind) === 'floor' && !isSoft(o.kind) && o.id !== it.id).map(fp);
+  const ok = (c: Item) => !others.some((o) => obbOverlap(fp(c), o, 0.01));
+  if (ok(it)) return it;
+  for (let ring = 1; ring <= 60; ring++)
+    for (let i = -ring; i <= ring; i++)
+      for (const [ix, iz] of [[i, -ring], [i, ring], [-ring, i], [ring, i]] as const) {
+        const c = place(it, it.x + ix * 0.05, it.z + iz * 0.05, shop);
+        if (ok(c)) return c;
+      }
+  return it;
+}
+
+// 자동저장 (사진이 많아 용량을 넘으면 알려 준다)
+let timer: ReturnType<typeof setTimeout> | undefined;
+useSalon.subscribe((s, prev) => {
+  if (s.project === prev.project) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: SCHEMA, project: useSalon.getState().project }));
+      if (useSalon.getState().saveError) useSalon.setState({ saveError: false });
+    } catch {
+      useSalon.setState({ saveError: true });
+    }
+  }, 400);
+});
+
+export const undo = () => useSalon.temporal.getState().undo();
+export const redo = () => useSalon.temporal.getState().redo();
+
+// ── 드래그: 움직이는 동안 기록 정지 → 끝나면 한 단계로 기록 ──
+let origin: Item | null = null;
+export function beginDrag(id: string) {
+  const it = useSalon.getState().project.items.find((i) => i.id === id);
+  if (!it) return false;
+  origin = it;
+  useSalon.temporal.getState().pause();
+  useSalon.setState({ dragging: true });
+  return true;
+}
+export function dragTo(id: string, x: number, z: number) {
+  const s = useSalon.getState();
+  const items = s.project.items.map((it) => (it.id === id ? place(it, x, z, s.project.shop) : it));
+  useSalon.setState({ project: { ...s.project, items } });
+}
+export function endDrag(id: string) {
+  const s = useSalon.getState();
+  const cur = s.project.items.find((i) => i.id === id);
+  const o = origin;
+  origin = null;
+  useSalon.setState({ dragging: false });
+  if (!cur || !o) return void useSalon.temporal.getState().resume();
+  useSalon.setState({ project: { ...s.project, items: s.project.items.map((i) => (i.id === id ? o : i)) } });
+  useSalon.temporal.getState().resume();
+  if (cur.x !== o.x || cur.z !== o.z || cur.rot !== o.rot) s.update(id, { x: cur.x, z: cur.z, rot: cur.rot });
+}
+
+export { entryOf };
+
+// 테스트·디버그용
+if (typeof window !== 'undefined') (window as unknown as { __salonStore: typeof useSalon }).__salonStore = useSalon;

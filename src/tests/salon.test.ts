@@ -1,0 +1,66 @@
+// 미용실 3D 시안: 템플릿·부착 규칙·검사
+import { describe, expect, it } from 'vitest';
+import { damageDoctorZone, makeItem, template, TEMPLATES } from '../salon/data';
+import { baseY, checks, glassTop, place, T } from '../salon/place';
+
+describe('매장 템플릿', () => {
+  for (const t of TEMPLATES) {
+    it(`${t.name}: 겹침·천장 초과 없음, 모두 매장 안`, () => {
+      const { shop, items } = template(t.id);
+      const placed = items.map((i) => place(i, i.x, i.z, shop, false));
+      expect([...checks(placed, shop).values()].flat()).toEqual([]);
+      for (const i of placed) {
+        if (i.kind === 'sign' || i.kind === 'projSign') continue;
+        expect(i.x).toBeGreaterThanOrEqual(0);
+        expect(i.x).toBeLessThanOrEqual(shop.w);
+        expect(i.z).toBeGreaterThanOrEqual(0);
+        expect(i.z).toBeLessThanOrEqual(shop.d);
+      }
+    });
+  }
+  it('특화매장에는 데미지닥터 존·큐브 LED·레일·간판이 있다', () => {
+    const kinds = template('promo').items.map((i) => i.kind);
+    for (const k of ['zone', 'cube', 'rail', 'sign', 'neon', 'sheet'] as const) expect(kinds).toContain(k);
+  });
+});
+
+describe('부착 규칙', () => {
+  const { shop } = template('small');
+  it('벽 물건은 가장 가까운 벽에 등을 붙이고 방 안을 본다', () => {
+    const p = place(makeItem('poster'), shop.w - 0.3, 4, shop);
+    expect(p.rot).toBe(270);
+    expect(p.x).toBeCloseTo(shop.w - p.size.d / 2);
+    const q = place(makeItem('poster'), 0.2, 4, shop);
+    expect(q.rot).toBe(90);
+    const g = place(makeItem('sheet'), 2, 0.1, shop);
+    expect(g.rot).toBe(0); // 앞 유리
+  });
+  it('전면 간판은 앞벽 바깥, 거리 쪽을 보고 유리 위 간판 띠에 걸린다', () => {
+    const s = place(makeItem('sign'), 2.8, 3, shop);
+    expect(s.rot).toBe(180);
+    expect(s.z).toBeLessThan(-T);
+    expect(baseY(s, shop)).toBeCloseTo(glassTop(shop) + 0.08);
+  });
+  it('천장 물건은 천장에 매달린다', () => {
+    const r = place(makeItem('rail'), 2, 3, shop);
+    expect(baseY(r, shop) + r.size.h).toBeCloseTo(shop.h);
+  });
+  it('바닥 물건은 매장 밖으로 못 나간다', () => {
+    const c = place(makeItem('counter'), -3, 50, shop);
+    expect(c.x - c.size.w / 2).toBeGreaterThanOrEqual(-1e-9);
+    expect(c.z + c.size.d / 2).toBeLessThanOrEqual(shop.d + 1e-9);
+  });
+  it('겹친 바닥 가구는 경고, 존 표시·시트지는 겹쳐도 괜찮다', () => {
+    const a = place(makeItem('counter'), 2, 3, shop);
+    const b = place(makeItem('sofa'), 2.2, 3, shop);
+    const z = place(makeItem('zone'), 2, 3, shop);
+    const res = checks([a, b, z], shop);
+    expect(res.get(a.id)?.length).toBe(1);
+    expect(res.has(z.id)).toBe(false);
+  });
+  it('데미지닥터 존 세트는 어느 매장 크기에도 안에 들어간다', () => {
+    const solo = template('solo').shop;
+    const zone = damageDoctorZone(solo).map((i) => place(i, i.x, i.z, solo, false));
+    expect([...checks(zone, solo).values()].flat()).toEqual([]);
+  });
+});

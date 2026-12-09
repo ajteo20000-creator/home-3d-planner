@@ -65,3 +65,10 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 벽에 건 물건은 그 벽이 컷어웨이로 숨겨지면 같이 숨김(`isWallCut`).
 - 조명: `scene/Lights.tsx`(햇빛·환경광 세기=시간대, 천장등 3개), 조명 가구는 모델 안에서 pointLight. 켜짐 = `lighting.lights[id] !== false`.
 - **사진으로 물건 만들기**(사용자 요청 추가 기능): `lib/photo.ts`가 브라우저에서 축소·단색 배경 flood-fill 제거·잘라내기 → dataURL을 `PlacedItem.photo`에 저장. 모양 cutout(세운 사진)/box(앞면에 사진). 링크 자동 수집은 서버가 없어 불가(사진 저장 후 업로드/붙여넣기).
+
+## 미용실 3D 시안 (별도 앱, `/salon/`)
+- 회사(Rray) 업무용: 1인샵·소형 미용실에 시트지·홍보물·간판·데미지닥터 존(레일 LED·큐브 LED·네온)을 배치해 보여 주는 시안 도구. 포인트 컬러 = Rray 브랜드 레드 `#E8002D`(은은하게, `src/salon/salon.css`). 집 앱과 저장 키 분리(`salon3d:v1`).
+- 코드 `src/salon/`: data(카탈로그·템플릿·존 세트) · place(붙이는 규칙: floor/wall/ceiling/facade, 검사) · graphics(기본 그래픽·글자 텍스처, 폰트 늦게 오면 다시 그림 → `salon:texture` 이벤트) · models · Scene(유리 파사드·간판 띠·거리·컷어웨이·주간/야간) · store · ui · App.
+- 좌표: 원점 = 실내 앞(유리)·x=0 모서리, 앞벽 z=0이 거리 쪽(z<0 바깥). 입구에서 볼 때 x=0 벽이 오른쪽(UI 라벨은 이 기준). 앞 유리 시트지는 바깥을 향해 그림.
+- 빌드: 메인 빌드에 함께 포함(`salon/index.html`, Vite multi-page) · 아티팩트용 단독 빌드 `npm run build:salon` → `dist-salon/`.
+- 테스트: `src/tests/salon.test.ts`, `e2e/salon.spec.ts` → `screenshots/salon/`. 테스트 훅 `window.__salon.itemScreen(id)`, `window.__salonStore`.

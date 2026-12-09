@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { Item } from './data';
 import { textTexture } from './graphics';
-import { useImageTexture } from './images';
+import { useCoverTexture, useImageTexture } from './images';
 import { wallOf } from './place';
 
 interface P {
@@ -236,7 +236,7 @@ function Plant({ it, w, d, h }: P) {
 
 // ── 홍보물 ──
 function Poster({ it, w, d, h }: P) {
-  const tex = useImageTexture(it.image);
+  const tex = useCoverTexture(it.image, w / h);
   const f = Math.min(0.025, w * 0.05);
   return (
     <group>
@@ -250,7 +250,7 @@ function Poster({ it, w, d, h }: P) {
 }
 
 function Sheet({ it, w, h }: P) {
-  const tex = useImageTexture(it.image);
+  const tex = useCoverTexture(it.image, w / h);
   // 앞(유리)에 붙인 시트지는 거리에서 바로 읽히게 바깥을 향한다(안에서는 뒤집혀 보임)
   const glass = wallOf(it.rot) === 'front';
   return (
@@ -262,7 +262,7 @@ function Sheet({ it, w, h }: P) {
 }
 
 function XBanner({ it, w, d, h }: P) {
-  const tex = useImageTexture(it.image);
+  const tex = useCoverTexture(it.image, (w * 0.92) / (h - 0.06));
   const bw = w * 0.92;
   return (
     <group>
@@ -298,7 +298,7 @@ function WallShelf({ it, w, d, h }: P) {
 
 // ── LED·조명 ──
 function Cube({ it, w, h, night }: P) {
-  const tex = useImageTexture(it.image);
+  const tex = useCoverTexture(it.image, 1);
   const c = w; // 큐브 한 변
   const poleH = Math.max(0.1, h - c);
   const on = it.on !== false;
@@ -324,7 +324,7 @@ function Cube({ it, w, h, night }: P) {
 }
 
 function LedPanel({ it, w, d, h, night }: P) {
-  const tex = useImageTexture(it.image);
+  const tex = useCoverTexture(it.image, (w - 0.03) / (h - 0.03));
   const on = it.on !== false;
   return (
     <group>
@@ -430,7 +430,7 @@ function Pendant({ it, w, h, night }: P) {
 // ── 간판·외관 ──
 function Sign({ it, w, d, h, night }: P) {
   const img = useImageTexture(it.image);
-  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h }), [it.text, it.sub, it.color, it.textColor, w, h]);
+  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo }), [it.text, it.sub, it.color, it.textColor, w, h, it.logo]);
   const on = it.on !== false;
   const tex = img ?? txt;
   return (

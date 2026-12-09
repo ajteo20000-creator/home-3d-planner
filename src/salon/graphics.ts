@@ -224,6 +224,51 @@ export interface TextSpec {
   bg: string;
   fg: string;
   aspect: number; // 가로/세로
+  logo?: string; // 간판 로고 dataURL
+}
+
+// ── 간판 로고: 읽어 두고, 어두운 바탕이면 로고의 검정 부분을 글자색으로 바꾼다 ──
+const logoImgs = new Map<string, HTMLImageElement>();
+const logoTinted = new Map<string, HTMLCanvasElement>();
+function logoImage(src: string): HTMLImageElement | null {
+  let img = logoImgs.get(src);
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    logoImgs.set(src, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+const luminance = (hex: string) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return 1;
+  const [r, g, b] = m.slice(1).map((v) => parseInt(v, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+function logoFor(src: string, bg: string, fg: string): HTMLCanvasElement | HTMLImageElement | null {
+  const img = logoImage(src);
+  if (!img || luminance(bg) > 0.45) return img;
+  const key = `${fg}|${src.length}|${src.slice(-64)}`;
+  const hit = logoTinted.get(key);
+  if (hit) return hit;
+  const [c, g] = canvas(img.naturalWidth, img.naturalHeight);
+  g.drawImage(img, 0, 0);
+  const id = g.getImageData(0, 0, c.width, c.height);
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(fg) ?? ['', 'ff', 'ff', 'ff'];
+  const [fr, fgc, fb] = m.slice(1).map((v) => parseInt(v, 16));
+  for (let i = 0; i < id.data.length; i += 4) {
+    const r = id.data[i], gg = id.data[i + 1], b = id.data[i + 2];
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    // 채도가 낮고 어두운(검정·진회색) 부분만 글자색으로. 빨간 R 같은 색은 그대로
+    if (mx - mn < 40 && mx < 110) {
+      id.data[i] = fr;
+      id.data[i + 1] = fgc;
+      id.data[i + 2] = fb;
+    }
+  }
+  g.putImageData(id, 0, 0);
+  logoTinted.set(key, c);
+  return c;
 }
 
 const textCache = new Map<string, THREE.CanvasTexture>();
@@ -236,7 +281,41 @@ function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpe
     g.fillStyle = s.bg;
     g.fillRect(0, 0, w, h);
     g.fillStyle = s.fg;
-    if (s.sub) {
+    const logo = s.logo ? logoFor(s.logo, s.bg, s.fg) : null;
+    if (logo) {
+      // [로고] | 매장명  (보내 주신 포스터처럼)
+      const lw0 = logo.width, lh0 = logo.height;
+      const lh = h * 0.62, lw = Math.min(w * 0.34, (lw0 / lh0) * lh);
+      const lhh = lw * (lh0 / lw0);
+      const text = s.text.trim();
+      const pad = h * 0.18;
+      g.font = `700 ${h * 0.42}px ${FONT}`;
+      let size = h * (s.sub ? 0.36 : 0.42);
+      const room = w * 0.9 - lw - pad * 2;
+      g.font = `700 ${size}px ${FONT}`;
+      while (size > 8 && Math.max(g.measureText(text).width, s.sub ? g.measureText(s.sub).width * 0.55 : 0) > room) {
+        size -= 2;
+        g.font = `700 ${size}px ${FONT}`;
+      }
+      const tw = text ? g.measureText(text).width : 0;
+      const total = lw + (text ? pad * 2 + tw : 0);
+      const x0 = (w - total) / 2;
+      g.drawImage(logo, x0, (h - lhh) / 2, lw, lhh);
+      if (text) {
+        g.globalAlpha = 0.45;
+        g.fillRect(x0 + lw + pad - 1, h * 0.28, 2, h * 0.44);
+        g.globalAlpha = 1;
+        g.textAlign = 'left';
+        g.fillText(text, x0 + lw + pad * 2, s.sub ? h * 0.44 : h * 0.53);
+        if (s.sub) {
+          g.globalAlpha = 0.8;
+          g.font = `600 ${size * 0.5}px ${FONT}`;
+          g.fillText(s.sub, x0 + lw + pad * 2, h * 0.74);
+          g.globalAlpha = 1;
+        }
+        g.textAlign = 'center';
+      }
+    } else if (s.sub) {
       fitText(g, s.text, w / 2, h * 0.4, w * 0.9, h * 0.5, 900);
       g.globalAlpha = 0.85;
       fitText(g, s.sub, w / 2, h * 0.78, w * 0.85, h * 0.2, 700);
@@ -275,7 +354,7 @@ function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpe
 }
 
 export function textTexture(s: TextSpec): THREE.CanvasTexture {
-  const key = JSON.stringify(s);
+  const key = JSON.stringify({ ...s, logo: s.logo ? `${s.logo.length}:${s.logo.slice(-80)}` : undefined });
   const hit = textCache.get(key);
   if (hit) return hit;
   const H = s.style === 'zone' ? 512 : 256;
@@ -286,7 +365,15 @@ export function textTexture(s: TextSpec): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   textCache.set(key, t);
-  void ensureFont(`${s.text}${s.sub ?? ''}`).then(() => {
+  const logoReady = s.logo
+    ? new Promise<void>((ok) => {
+        const img = logoImgs.get(s.logo!);
+        if (!img || img.complete) return ok();
+        img.addEventListener('load', () => ok(), { once: true });
+        img.addEventListener('error', () => ok(), { once: true });
+      })
+    : Promise.resolve();
+  void Promise.all([ensureFont(`${s.text}${s.sub ?? ''}`), logoReady]).then(() => {
     paintText(g, W, H, s);
     t.needsUpdate = true;
     window.dispatchEvent(new Event('salon:texture'));

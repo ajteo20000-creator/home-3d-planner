@@ -1,9 +1,9 @@
 // 미용실 시안 UI: 물건 추가(카탈로그) · 선택한 물건 설정 · 매장 설정
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { FLOOR_FINISHES, WALL_PALETTE, type FloorFinishId } from '../data/presets';
 import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
 import { presetDataUrl } from './graphics';
-import { imageAspect, readImage } from './images';
+import { imageAspect, readImage, readLogo } from './images';
 import { checks } from './place';
 import { useSalon } from './store';
 
@@ -118,8 +118,15 @@ export function CatalogPanel() {
 }
 
 // ── 이미지 고르기 ──
+/** 이 시안에 올린 사진들(다른 물건에도 다시 쓰기) */
+function useMyImages() {
+  const items = useSalon((s) => s.project.items);
+  return useMemo(() => [...new Set(items.map((i) => i.image).filter((v): v is string => !!v && !v.startsWith('preset:')))], [items]);
+}
+
 function ImagePicker({ it }: { it: Item }) {
   const update = useSalon((s) => s.update);
+  const mine = useMyImages();
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -138,6 +145,8 @@ function ImagePicker({ it }: { it: Item }) {
     try {
       const { src } = await readImage(f);
       update(it.id, { image: src });
+      // 포스터·배너는 사진 비율대로 높이를 맞춘다(찌그러지지 않게)
+      if (it.kind === 'poster' || it.kind === 'xbanner') await fitToImage(src);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -157,9 +166,68 @@ function ImagePicker({ it }: { it: Item }) {
           {it.image && !it.image.startsWith('preset:') ? <img src={it.image} alt="" className="h-full w-full object-cover" /> : busy ? '읽는 중…' : <>📷<br />내 사진</>}
         </button>
       </div>
+      {mine.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] text-[var(--muted)]">내 이미지 (이 시안에 올린 사진)</p>
+          <div className="grid grid-cols-5 gap-1.5" data-testid="my-images">
+            {mine.map((src, k) => (
+              <button
+                key={k}
+                onClick={async () => {
+                  update(it.id, { image: src });
+                  if (it.kind === 'poster' || it.kind === 'xbanner') await fitToImage(src);
+                }}
+                className={`overflow-hidden rounded-lg border ${it.image === src ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`}
+              >
+                <img src={src} alt="" className="aspect-square w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="image-file" />
       {err && <p className="text-[12px] text-[var(--danger)]">{err}</p>}
       <p className="text-[11px] text-[var(--muted)]">시안 이미지·제품 사진·영상 캡처를 올리면 그대로 붙어요.</p>
+    </Section>
+  );
+}
+
+// ── 간판 로고 ──
+function LogoPicker({ it }: { it: Item }) {
+  const update = useSalon((s) => s.update);
+  const file = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null);
+    try {
+      update(it.id, { logo: await readLogo(f), image: undefined });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      if (file.current) file.current.value = '';
+    }
+  };
+  return (
+    <Section title="로고">
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => file.current?.click()}
+          className="flex h-14 flex-1 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[var(--muted)] px-2 text-[12px] text-[var(--muted)]"
+          style={it.logo ? { background: it.color } : undefined}
+          data-testid="upload-logo"
+        >
+          {it.logo ? <img src={it.logo} alt="로고" className="max-h-11 object-contain" /> : '＋ 로고 파일 올리기 (PNG 추천)'}
+        </button>
+        {it.logo && (
+          <button className="btn" onClick={() => update(it.id, { logo: undefined })}>
+            빼기
+          </button>
+        )}
+      </div>
+      <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="logo-file" />
+      {err && <p className="text-[12px] text-[var(--danger)]">{err}</p>}
+      <p className="text-[11px] text-[var(--muted)]">로고 + 매장명 간판이 돼요. 단색 배경 로고는 배경을 자동으로 지우고, 어두운 간판에선 로고의 검정 부분이 글자색으로 바뀌어요.</p>
     </Section>
   );
 }
@@ -217,6 +285,7 @@ export function Inspector() {
         )}
       </Section>
       {hasImage(it.kind) && <ImagePicker it={it} />}
+      {it.kind === 'sign' && <LogoPicker it={it} />}
       {hasText(it.kind) && (
         <Section title="글자">
           <input value={it.text ?? ''} onChange={(ev) => update(it.id, { text: ev.target.value })} placeholder="문구" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" data-testid="item-text" />

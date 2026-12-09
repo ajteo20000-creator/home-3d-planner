@@ -38,6 +38,7 @@ export interface Item {
   color: string; // 본체(간판·존은 바탕색)
   color2?: string; // 의자 등 보조색
   image?: string; // dataURL 또는 'preset:<id>'
+  logo?: string; // 간판 로고(투명 PNG dataURL) — 글자 왼쪽에 붙는다
   text?: string;
   sub?: string;
   textColor?: string;

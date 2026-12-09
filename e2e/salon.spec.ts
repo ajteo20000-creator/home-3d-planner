@@ -105,6 +105,17 @@ test('사진 붙이기·간판 문구 바꾸기·존 세트', async ({ page }) =
   }, signId);
   await page.getByTestId('item-text').fill('RRAY HAIR');
   await expect.poll(async () => (await saved(page)).items.find((i: { id: string }) => i.id === signId).text).toBe('RRAY HAIR');
+  // 간판 로고 (테스트용 아무 이미지)
+  await page.getByTestId('logo-file').setInputFiles('e2e/fixtures/armchair.jpg');
+  await expect.poll(async () => (await saved(page)).items.find((i: { id: string }) => i.id === signId).logo?.slice(0, 14)).toBe('data:image/png');
+  // 올린 사진은 '내 이미지'에서 다시 쓸 수 있다
+  await page.evaluate(() => {
+    const w = window as unknown as { __salonStore: { getState: () => { project: { items: { id: string; kind: string }[] }; select: (id: string) => void; setPanel: (p: string) => void } } };
+    const st = w.__salonStore.getState();
+    st.select(st.project.items.find((i) => i.kind === 'xbanner')!.id);
+    st.setPanel('item');
+  });
+  await expect(page.getByTestId('my-images')).toBeVisible();
 
   await openPanel(page, 'add');
   const n = (await saved(page)).items.length;

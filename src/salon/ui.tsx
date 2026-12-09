@@ -282,6 +282,8 @@ export function ShopPanel() {
   const setShop = useSalon((s) => s.setShop);
   const setNight = useSalon((s) => s.setNight);
   const apply = useSalon((s) => s.applyTemplate);
+  // 아티팩트 화면에서는 브라우저 확인창(confirm)이 막혀 있어서, 화면 안에서 한 번 더 누르게 한다
+  const [pending, setPending] = useState<string | null>(null);
   return (
     <div className="space-y-5" data-testid="shop-panel">
       <Section title="매장 템플릿">
@@ -289,12 +291,20 @@ export function ShopPanel() {
           {TEMPLATES.map((t) => (
             <button
               key={t.id}
-              onClick={() => (t.id === tpl || confirm(`'${t.name}'으로 바꿀까요? 지금 배치는 사라져요. (되돌리기로 복구 가능)`)) && apply(t.id)}
-              className={`w-full rounded-xl border p-2.5 text-left ${t.id === tpl ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)]'}`}
+              onClick={() => {
+                if (t.id === tpl) return;
+                if (pending !== t.id) return setPending(t.id);
+                setPending(null);
+                apply(t.id);
+              }}
+              onBlur={() => setPending((p) => (p === t.id ? null : p))}
+              className={`w-full rounded-xl border p-2.5 text-left ${t.id === tpl || pending === t.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)]'}`}
               data-testid={`tpl-${t.id}`}
             >
               <div className="text-[13px] font-bold">{t.name}</div>
-              <div className="text-[11px] text-[var(--muted)]">{t.desc}</div>
+              <div className={`text-[11px] ${pending === t.id ? 'font-semibold text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                {pending === t.id ? '한 번 더 누르면 바뀌어요 (지금 배치는 사라지고, ↶ 되돌리기로 복구 가능)' : t.desc}
+              </div>
             </button>
           ))}
         </div>

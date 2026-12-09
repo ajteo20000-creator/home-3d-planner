@@ -35,7 +35,7 @@ interface State {
   dragging: boolean;
   panel: Panel;
   camera: { preset: CameraPreset; n: number }; // n: 같은 프리셋을 다시 눌러도 이동하도록
-  saveError: boolean;
+  saveError: null | 'full' | 'blocked'; // full = 용량 초과, blocked = 이 화면에서 저장 자체가 막힘
 
   applyTemplate: (id: TemplateId) => void;
   setShop: (patch: Partial<Shop>) => void;
@@ -59,7 +59,7 @@ export const useSalon = create<State>()(
       dragging: false,
       panel: null,
       camera: { preset: 'overview', n: 0 },
-      saveError: false,
+      saveError: null,
 
       applyTemplate: (id) => {
         const t = template(id);
@@ -156,9 +156,9 @@ useSalon.subscribe((s, prev) => {
   timer = setTimeout(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: SCHEMA, project: useSalon.getState().project }));
-      if (useSalon.getState().saveError) useSalon.setState({ saveError: false });
-    } catch {
-      useSalon.setState({ saveError: true });
+      if (useSalon.getState().saveError) useSalon.setState({ saveError: null });
+    } catch (e) {
+      useSalon.setState({ saveError: (e as Error)?.name === 'QuotaExceededError' ? 'full' : 'blocked' });
     }
   }, 400);
 });

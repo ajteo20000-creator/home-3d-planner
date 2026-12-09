@@ -121,7 +121,8 @@ test('매장 설정: 1인샵 템플릿 + 크기 변경', async ({ page }) => {
   const errors = watchErrors(page);
   await fresh(page);
   await openPanel(page, 'shop');
-  page.once('dialog', (d) => d.accept());
+  await page.getByTestId('tpl-solo').click();
+  await expect(page.getByTestId('tpl-solo')).toContainText('한 번 더 누르면');
   await page.getByTestId('tpl-solo').click();
   await expect.poll(async () => (await saved(page)).template).toBe('solo');
   await page.getByTestId('shop-w').fill('420');

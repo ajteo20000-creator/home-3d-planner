@@ -1,5 +1,5 @@
 // 미용실 3D 시안 앱: 데스크톱 = 왼쪽 패널 + 3D / 모바일 = 3D + 아래 탭·시트
-import { useEffect } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { useIsMobile } from '../ui/useIsMobile';
 import { SalonScene } from './Scene';
@@ -13,28 +13,74 @@ const CAMS: { id: CameraPreset; label: string }[] = [
   { id: 'top', label: '위에서' },
 ];
 
-/** 지금 3D 화면을 PNG로 저장(폰은 공유 시트) */
-async function saveImage() {
+/** 지금 3D 화면 → PNG. 아티팩트 화면은 다운로드가 막힐 수 있어 미리보기 창에서 저장하게 한다 */
+const shotState: { open: (url: string) => void } = { open: () => {} };
+function saveImage() {
   const canvas = document.querySelector('[data-testid="salon-canvas"] canvas') as HTMLCanvasElement | null;
   if (!canvas) return;
-  const name = `${useSalon.getState().project.name || '매장 시안'}.png`;
-  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
-  if (!blob) return;
-  const file = new File([blob], name, { type: 'image/png' });
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (window.matchMedia('(pointer: coarse)').matches && nav.canShare?.({ files: [file] })) {
+  shotState.open(canvas.toDataURL('image/png'));
+}
+
+function ShotModal() {
+  const [url, setUrl] = useState<string | null>(null);
+  const name = useSalon((s) => s.project.name) || '매장 시안';
+  useEffect(() => {
+    shotState.open = setUrl;
+  }, []);
+  if (!url) return null;
+  const share = async () => {
     try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], `${name}.png`, { type: 'image/png' });
       await navigator.share({ files: [file], title: name });
-      return;
     } catch {
-      /* 취소하면 다운로드로 */
+      /* 공유 불가·취소 */
     }
+  };
+  const canShare = typeof navigator.canShare === 'function';
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setUrl(null)} data-testid="shot-modal">
+      <div className="w-full max-w-3xl space-y-3 rounded-2xl bg-[var(--panel)] p-4 text-[var(--text)]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <span className="text-[15px] font-bold">📸 시안 이미지</span>
+          <button className="icon-btn !h-8 !w-8" onClick={() => setUrl(null)} aria-label="닫기">
+            ✕
+          </button>
+        </div>
+        <img src={url} alt="시안 이미지" className="max-h-[65vh] w-full rounded-lg border border-[var(--border)] object-contain" />
+        <p className="text-[12px] text-[var(--muted)]">버튼으로 안 받아지면 이미지를 <b>길게 누르거나(폰) 오른쪽 클릭(PC)</b>해서 저장하세요.</p>
+        <div className="flex gap-2">
+          <a className="btn btn-accent flex flex-1 items-center justify-center" href={url} download={`${name}.png`}>
+            내려받기
+          </a>
+          {canShare && (
+            <button className="btn flex-1" onClick={share}>
+              공유(카톡 등)
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 3D를 못 여는 기기에서도 패널은 보이게 */
+class SceneGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center" data-testid="scene-error">
+        <div className="max-w-sm space-y-2">
+          <p className="text-[15px] font-bold">3D 화면을 열 수 없어요</p>
+          <p className="text-[13px] text-[var(--muted)]">이 브라우저에서 3D 그래픽(WebGL)이 꺼져 있어요. 크롬·사파리 최신 버전으로 열거나, 브라우저 설정에서 '하드웨어 가속'을 켜 주세요.</p>
+        </div>
+      </div>
+    );
+  }
 }
 
 function useHistory() {
@@ -65,7 +111,11 @@ function TopBar({ mobile }: { mobile: boolean }) {
           {!mobile && <p className="-mt-0.5 text-[11px] text-[var(--muted)]">미용실 3D 시안 · 시트지 · 홍보물 · 간판 · LED</p>}
         </div>
       </div>
-      {saveError && <span className="text-[11px] text-[var(--danger)]">저장 공간 부족 — 사진을 줄여 주세요</span>}
+      {saveError && (
+        <span className="hidden text-[11px] text-[var(--muted)] sm:inline" title={saveError === 'full' ? '사진이 많아 저장 공간이 찼어요' : '이 화면에서는 브라우저 저장이 막혀 있어요'}>
+          {saveError === 'full' ? '⚠ 저장 공간 부족 — 사진을 줄여 주세요' : '자동저장 꺼짐 (이 화면에선 저장 안 됨)'}
+        </span>
+      )}
       <button className="icon-btn" onClick={undo} disabled={!canUndo} aria-label="되돌리기" data-testid="undo">
         ↶
       </button>
@@ -132,7 +182,9 @@ function Desktop() {
           </div>
         </aside>
         <main className="relative min-w-0 flex-1">
-          <SalonScene />
+          <SceneGuard>
+            <SalonScene />
+          </SceneGuard>
           <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
             <CameraBar />
           </div>
@@ -152,7 +204,9 @@ function Mobile() {
     <div className="flex h-full flex-col bg-[var(--bg)] text-[var(--text)]">
       <TopBar mobile />
       <main className="relative min-h-0 flex-1">
-        <SalonScene />
+        <SceneGuard>
+            <SalonScene />
+          </SceneGuard>
         <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
           <CameraBar />
         </div>
@@ -204,5 +258,10 @@ export default function App() {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
-  return mobile ? <Mobile /> : <Desktop />;
+  return (
+    <>
+      {mobile ? <Mobile /> : <Desktop />}
+      <ShotModal />
+    </>
+  );
 }

@@ -2,13 +2,15 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
 import { obbOverlap } from '../lib/geometry';
-import { damageDoctorZone, healingSpaZone, defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type TemplateId } from './data';
+import { defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type PkgId, type TemplateId } from './data';
+import { hasPkg, PACKAGES, setPkg, stepOf } from './packages';
+import { useFly } from './present';
 import { facadeY, fp, place, placeOnWall, wallOf } from './place';
 
-export const STORAGE_KEY = 'salon3d:v1';
+export const STORAGE_KEY = 'salon3d:v2'; // v2: 런칭쇼 매장(패키지) — 예전 작은 매장 저장본은 v1에 그대로 남음
 export const SCHEMA = 1;
 
-export type CameraPreset = 'overview' | 'front' | 'inside' | 'top';
+export type CameraPreset = 'overview' | 'front' | 'inside' | 'top' | 'walk';
 export type Panel = null | 'add' | 'shop' | 'item';
 
 function load(): Project | null {
@@ -41,8 +43,9 @@ interface State {
   setShop: (patch: Partial<Shop>) => void;
   setNight: (night: boolean) => void;
   add: (kind: Kind, at?: { x: number; z: number }) => string;
-  addZoneSet: () => void;
-  addSpaSet: () => void;
+  addItem: (it: Item) => void;
+  togglePkg: (id: PkgId, fly?: boolean) => void;
+  setAllPkgs: (on: boolean) => void;
   update: (id: string, patch: Partial<Item>) => void;
   remove: (id: string) => void;
   duplicate: (id: string) => void;
@@ -65,7 +68,7 @@ export const useSalon = create<State>()(
 
       applyTemplate: (id) => {
         const t = template(id);
-        set((s) => ({ project: { ...s.project, template: id, shop: t.shop, items: settleAll(t.items, t.shop), spots: t.spots }, selectedId: null }));
+        set((s) => ({ project: { ...s.project, template: id, shop: t.shop, items: settleAll(t.items, t.shop), }, selectedId: null }));
         get().goCamera('overview');
       },
       setShop: (patch) =>
@@ -90,15 +93,19 @@ export const useSalon = create<State>()(
         set({ project: { ...s.project, items: [...s.project.items, it] }, selectedId: it.id });
         return it.id;
       },
-      addZoneSet: () => {
+      addItem: (it) => set((s) => ({ project: { ...s.project, items: [...s.project.items, it] }, selectedId: it.id })),
+      togglePkg: (id, fly = true) => {
         const s = get();
-        const items = settleAll(damageDoctorZone(s.project.shop), s.project.shop);
-        set({ project: { ...s.project, items: [...s.project.items, ...items] }, selectedId: items[0].id });
+        const on = !hasPkg(s.project.items, id);
+        set({ project: setPkg(s.project, id, on), selectedId: null });
+        // 켜면 그 자리로 카메라가 날아간다(걸어보기 중엔 그대로)
+        if (on && fly && s.camera.preset !== 'walk') useFly.getState().fly(stepOf(s.project.shop, id));
       },
-      addSpaSet: () => {
-        const s = get();
-        const items = settleAll(healingSpaZone(s.project.shop), s.project.shop);
-        set({ project: { ...s.project, items: [...s.project.items, ...items] }, selectedId: items[1].id });
+      setAllPkgs: (on) => {
+        let p = get().project;
+        for (const def of PACKAGES) if (hasPkg(p.items, def.id) !== on) p = setPkg(p, def.id, on);
+        set({ project: p, selectedId: null });
+        if (get().camera.preset !== 'walk') get().goCamera('overview');
       },
       update: (id, patch) =>
         set((s) => ({

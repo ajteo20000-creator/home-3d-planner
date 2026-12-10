@@ -55,7 +55,7 @@ function Screen({ tex, w, h, z = 0, y, bright = 1, transparent = false }: { tex:
 }
 
 // ── 시술 공간 ──
-function Station({ it, w, d, h, night }: P) {
+function Station({ it, w, d, h }: P) {
   const back = -d / 2;
   const deskD = 0.32;
   const chairZ = d / 2 - 0.3;
@@ -80,7 +80,6 @@ function Station({ it, w, d, h, night }: P) {
               <meshBasicMaterial color={it.lightColor ?? '#fff4e0'} toneMapped={false} />
             </mesh>
           ))}
-          {night && <pointLight position={[0, 1.5, back + 0.35]} intensity={1.2} distance={2.2} decay={1.6} color={it.lightColor ?? '#fff4e0'} />}
         </>
       )}
       {/* 시술 의자 */}
@@ -336,7 +335,6 @@ function Cube({ it, w, h, night }: P) {
         <planeGeometry args={[c - 0.006, c - 0.006]} />
         <meshBasicMaterial map={tex ?? undefined} color={new THREE.Color(bright, bright, bright)} toneMapped={false} />
       </mesh>
-      {on && night && <pointLight position={[0, poleH + c / 2, 0]} intensity={1.4} distance={2.5} decay={1.6} color="#d9f0c8" />}
     </group>
   );
 }
@@ -364,7 +362,7 @@ function Neon({ it, w, d, h, night }: P) {
         <meshStandardMaterial color="#ffffff" transparent opacity={0.08} roughness={0.1} depthWrite={false} />
       </mesh>
       <Screen tex={tex} w={w} h={h} z={d / 2 + 0.002} y={h / 2} bright={on ? 1.2 : 0.25} transparent />
-      {on && <pointLight position={[0, h / 2, 0.35]} intensity={night ? 1.4 : 0.5} distance={2.2} decay={1.6} color={it.textColor ?? '#ff2d55'} />}
+      {on && night && <pointLight position={[0, h / 2, 0.35]} intensity={1.4} distance={2.2} decay={1.6} color={it.textColor ?? '#ff2d55'} />}
     </group>
   );
 }
@@ -391,7 +389,7 @@ function Rail({ it, w, h, night }: P) {
               <meshBasicMaterial color={on ? color : '#333'} toneMapped={false} side={THREE.DoubleSide} />
             </mesh>
           </group>
-          {on && <SpotDown color={color} intensity={night ? 9 : 5} tilt={0.45 * (i % 2 ? 1 : -1)} />}
+          {on && night && i === Math.floor(n / 2) && <SpotDown color={color} intensity={12} tilt={0} />}
         </group>
       ))}
     </group>
@@ -421,7 +419,7 @@ function LedLine({ it, w, d, h, night }: P) {
         <planeGeometry args={[w - 0.02, d - 0.012]} />
         <meshBasicMaterial color={on ? it.lightColor ?? '#ffffff' : '#555'} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
-      {on && <pointLight position={[0, -0.2, 0]} intensity={(night ? 2.2 : 1.2) * Math.max(1, w)} distance={4} decay={1.6} color={it.lightColor} />}
+      {on && night && <pointLight position={[0, -0.2, 0]} intensity={2.2 * Math.max(1, w)} distance={4} decay={1.6} color={it.lightColor} />}
     </group>
   );
 }
@@ -440,7 +438,7 @@ function Pendant({ it, w, h, night }: P) {
         <sphereGeometry args={[0.045, 16, 12]} />
         <meshBasicMaterial color={on ? it.lightColor ?? '#ffe2b8' : '#444'} toneMapped={false} />
       </mesh>
-      {on && <pointLight position={[0, -0.05, 0]} intensity={night ? 2.6 : 1.4} distance={4} decay={1.7} color={it.lightColor} />}
+      {on && night && <pointLight position={[0, -0.05, 0]} intensity={2.6} distance={4} decay={1.7} color={it.lightColor} />}
     </group>
   );
 }

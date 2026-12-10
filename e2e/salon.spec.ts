@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `screenshots/salon/${test.info().project.name}-${name}.png` });
 const isMobile = () => test.info().project.name === 'mobile';
-const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('salon3d:v1') || '{}').project);
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('salon3d:v2') || '{}').project);
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -91,6 +91,8 @@ test('사진 붙이기·간판 문구 바꾸기·존 세트', async ({ page }) =
   const errors = watchErrors(page);
   await fresh(page);
   await openPanel(page, 'add');
+  await page.getByTestId('cat-pkg-facade').click();
+  await expect.poll(async () => (await saved(page)).items.some((i: { kind: string }) => i.kind === 'sign')).toBe(true);
   await page.getByTestId('add-ledPanel').click();
   await page.getByTestId('image-file').setInputFiles('e2e/fixtures/armchair.jpg');
   await expect.poll(async () => (await saved(page)).items.at(-1).image?.slice(0, 11)).toBe('data:image/');
@@ -119,7 +121,7 @@ test('사진 붙이기·간판 문구 바꾸기·존 세트', async ({ page }) =
 
   await openPanel(page, 'add');
   const n = (await saved(page)).items.length;
-  await page.getByTestId('add-zone-set').click();
+  await page.getByTestId('cat-pkg-damage').click();
   await expect.poll(async () => (await saved(page)).items.length).toBe(n + 6);
   if (isMobile()) await page.getByRole('button', { name: '닫기' }).click();
   await page.getByTestId('cam-front').click();
@@ -146,36 +148,63 @@ test('매장 설정: 1인샵 템플릿 + 크기 변경', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('런칭쇼: 힐링헤드스파 세트 · 발표 모드 투어 · 전/후 비교', async ({ page }) => {
+test('런칭쇼: 패키지 버튼 세팅 · 걸어보기(벽에 액자) · 발표 모드 단계별 업그레이드', async ({ page }) => {
   const errors = watchErrors(page);
   await fresh(page);
-  expect((await saved(page))?.template ?? 'launch').toBe('launch');
-  // 헤드스파 세트 추가
-  await openPanel(page, 'add');
-  const n0 = (await page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length));
-  await page.getByTestId('add-spa-set').click();
-  await expect.poll(async () => page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length)).toBeGreaterThan(n0 + 5);
+  const count = () => page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length);
+  const n0 = await count();
+  await shot(page, '9-plain');
+  // 패키지 버튼: 누르면 세팅, 다시 누르면 빠짐
+  await page.getByTestId('pkg-spa').click();
+  await expect.poll(count).toBeGreaterThan(n0 + 5);
+  await page.waitForTimeout(2500);
+  await shot(page, '9-pkg-spa');
+  await page.getByTestId('pkg-spa').click();
+  await expect.poll(count).toBe(n0);
+  await page.getByTestId('pkg-all').click();
+  await expect.poll(count).toBeGreaterThan(n0 + 20);
+  await page.waitForTimeout(2500);
+  await shot(page, '9-pkg-all');
+  await page.getByTestId('pkg-none').click();
+  await expect.poll(count).toBe(n0);
+
+  // 걸어보기: 앞 벽(안쪽 벽)에 액자 붙이기 + 더블클릭으로 이동
+  await page.getByTestId('cam-walk').click();
+  await expect(page.getByTestId('walk-bar')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await shot(page, '10-walk');
+  const box = (await page.locator('[data-testid="salon-canvas"] canvas').boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height * 0.8);
+  await page.waitForTimeout(1500);
+  await shot(page, '10-walk-moved');
+  await page.getByTestId('walk-place-poster').click();
+  await expect(page.getByTestId('placing-hint')).toBeVisible();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.4);
+  await expect.poll(async () => (await saved(page)).items.length).toBe(n0 + 1);
+  const poster = (await saved(page)).items.at(-1);
+  expect(poster.kind).toBe('poster');
+  expect(poster.rot).toBe(180); // 안쪽 벽
+  if (isMobile()) await page.getByRole('button', { name: '닫기' }).click();
+  await page.waitForTimeout(1200);
+  await shot(page, '10-walk-poster');
   await page.getByTestId('undo').click();
-  // 발표 모드
+  await expect.poll(count).toBe(n0);
+
+  // 발표 모드: 평범한 매장 → 한 단계씩 세팅
   await page.getByTestId('present-start').click();
   await expect(page.getByTestId('present')).toBeVisible();
   await page.waitForTimeout(2500);
-  await shot(page, '6-present-1');
-  for (let k = 2; k <= 5; k++) {
-    await page.getByTestId('present-next').click();
-    await page.waitForTimeout(2500);
-    await shot(page, `6-present-${k}`);
+  await shot(page, '11-present-0');
+  for (let k = 1; k <= 6; k++) {
+    await page.getByTestId('present-next').or(page.getByTestId('present-restart')).first().click();
+    if (k < 6) await expect(page.getByTestId('present-badge')).toContainText('세팅 완료', { timeout: 8000 });
+    await page.waitForTimeout(1500);
+    await shot(page, `11-present-${k}`);
   }
-  await expect(page.getByTestId('present-title')).toHaveText('Healing Head Spa');
-  await page.getByTestId('present-next').click();
-  await page.waitForTimeout(2500);
-  await shot(page, '6-present-6');
-  await page.getByTestId('present-before').click();
-  await expect(page.getByTestId('before-badge')).toBeVisible();
-  await page.waitForTimeout(1500);
-  await shot(page, '7-before');
-  await page.getByTestId('present-before').click();
+  await expect(page.getByTestId('present-title')).toHaveText('Rray 특화매장 완성');
   await page.getByTestId('present-exit').click();
   await expect(page.getByTestId('present')).toHaveCount(0);
+  // 발표는 저장된 매장을 바꾸지 않는다
+  expect(await count()).toBe(n0);
   expect(errors).toEqual([]);
 });

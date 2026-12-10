@@ -89,18 +89,61 @@ describe('끌어 옮기기 규칙', () => {
   });
 });
 
-describe('런칭쇼 템플릿', () => {
-  it('9×12m · 헤드스파·데미지닥터·로고월 포함, 겹침·천장 초과 없음', async () => {
-    const { template } = await import('../salon/data');
-    const { checks, place } = await import('../salon/place');
+describe('런칭쇼 템플릿 + Rray 패키지', () => {
+  it('처음엔 평범한 9×12m 미용실(브랜딩 없음)', async () => {
+    const { template, isPromo } = await import('../salon/data');
     const t = template('launch');
     expect(t.shop.w).toBe(9);
     expect(t.shop.d).toBe(12);
-    const kinds = new Set(t.items.map((i) => i.kind));
-    for (const k of ['spaBed', 'partition', 'logoWall', 'cube', 'counter', 'sign'] as const) expect(kinds.has(k)).toBe(true);
-    const items = t.items.map((it) => place(it, it.x, it.z, t.shop, false));
-    expect([...checks(items, t.shop).keys()]).toEqual([]);
-    expect(t.spots?.length).toBeGreaterThanOrEqual(5);
+    expect(t.items.filter((i) => isPromo(i.kind))).toEqual([]);
+    expect(t.items.find((i) => i.kind === 'counter')?.logo).toBeUndefined();
+  });
+  it('패키지 전체 세팅: 겹침·천장 초과 없음, 다시 빼면 원래대로', async () => {
+    const { defaultProject } = await import('../salon/data');
+    const { checks } = await import('../salon/place');
+    const { PACKAGES, setPkg, hasPkg } = await import('../salon/packages');
+    const p0 = defaultProject();
+    let p = p0;
+    for (const d of PACKAGES) p = setPkg(p, d.id, true);
+    for (const d of PACKAGES) expect(hasPkg(p.items, d.id)).toBe(true);
+    const kinds = new Set(p.items.map((i) => i.kind));
+    for (const k of ['spaBed', 'partition', 'logoWall', 'cube', 'sign', 'neon'] as const) expect(kinds.has(k)).toBe(true);
+    expect(p.items.find((i) => i.kind === 'counter' && !i.pkg)?.logo).toBeTruthy();
+    expect([...checks(p.items, p.shop).keys()].map((id) => p.items.find((i) => i.id === id)?.name)).toEqual([]);
+    for (const d of PACKAGES) p = setPkg(p, d.id, false);
+    expect(p.items.length).toBe(p0.items.length);
+    expect(p.shop.fascia).toBe(p0.shop.fascia);
+    expect(p.items.find((i) => i.kind === 'counter')?.logo).toBeUndefined();
+  });
+  it('발표 모드: 단계마다 패키지가 하나씩 늘고 같은 물건(id)을 유지', async () => {
+    const { defaultProject } = await import('../salon/data');
+    const { presentView, tourSteps } = await import('../salon/packages');
+    const p = defaultProject();
+    const steps = tourSteps(p.shop);
+    expect(steps.length).toBe(7);
+    const counts: number[] = [];
+    let prev: string[] = [];
+    for (let i = 0; i < steps.length; i++) {
+      const rev = new Set(steps.slice(0, i + 1).flatMap((s) => (s.pkg ? [s.pkg] : [])));
+      const v = presentView(p, rev);
+      const ids = v.items.map((it) => it.id);
+      for (const id of prev) expect(ids).toContain(id);
+      prev = ids;
+      counts.push(ids.length);
+    }
+    expect(counts[0]).toBe(p.items.length);
+    for (let i = 1; i < 6; i++) expect(counts[i]).toBeGreaterThan(counts[i - 1]);
+  });
+  it('걸어보기: 시선이 닿는 벽 찾기', async () => {
+    const THREE = await import('three');
+    const { wallHit } = await import('../salon/walk');
+    const { template } = await import('../salon/data');
+    const s = template('launch').shop;
+    const ray = new THREE.Ray(new THREE.Vector3(4, 1.6, 2), new THREE.Vector3(1, 0, 0));
+    expect(wallHit(ray, s)).toMatchObject({ wall: 'right', along: 2 });
+    const back = wallHit(new THREE.Ray(new THREE.Vector3(4, 1.6, 2), new THREE.Vector3(0, 0.1, 1).normalize()), s);
+    expect(back?.wall).toBe('back');
+    expect(back?.along).toBeCloseTo(4);
   });
   it('헤드스파 세트는 작은 매장에도 안쪽 벽에 들어간다', async () => {
     const { healingSpaZone, template } = await import('../salon/data');

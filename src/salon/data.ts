@@ -49,7 +49,11 @@ export interface Item {
   lightColor?: string;
   on?: boolean; // 조명·LED 켜짐
   font?: 'sans' | 'script'; // 글자체(필기체 = 힐링헤드스파 감성)
+  pkg?: PkgId; // 어느 Rray 패키지로 들어온 물건인지(버튼으로 한 번에 넣고 뺌)
 }
+
+/** Rray 패키지: 누르면 한 번에 세팅되는 브랜딩 묶음 */
+export type PkgId = 'facade' | 'counter' | 'launch' | 'damage' | 'spa';
 
 export interface Shop {
   w: number;
@@ -72,14 +76,8 @@ export interface Spot {
   view?: 'overview' | 'front' | 'inside' | 'top';
   pos?: [number, number, number];
   target?: [number, number, number];
+  pkg?: PkgId; // 이 장면에서 세팅되는 패키지
 }
-
-/** 템플릿에 투어가 없을 때 쓰는 기본 투어 */
-export const DEFAULT_SPOTS: Spot[] = [
-  { title: '외관', caption: '간판 · 유리 시트지 · 돌출 간판으로 첫인상을 만듭니다', view: 'front' },
-  { title: '매장 안', caption: '홍보물과 LED로 시술 공간에 자연스럽게 브랜드를 녹입니다', view: 'inside' },
-  { title: '매장 전체', caption: 'Rray가 특화매장 인테리어를 3D로 먼저 보여 드립니다', view: 'overview' },
-];
 
 export interface Project {
   name: string;
@@ -87,7 +85,6 @@ export interface Project {
   shop: Shop;
   items: Item[];
   night: boolean;
-  spots?: Spot[];
 }
 
 export interface CatalogEntry {
@@ -212,9 +209,9 @@ export function damageDoctorZone(shop: Shop, cz = shop.d * 0.45): Item[] {
   ];
 }
 
-const HEALING = () => brandOr('poster-healing-head-spa.jpg', 'preset:healingSpa');
-const BACKBONE = () => brandOr('poster-backbone.jpg', 'preset:backbone');
-const LOGO = () => brandOr('logo-rray.png', undefined);
+export const HEALING = () => brandOr('poster-healing-head-spa.jpg', 'preset:healingSpa');
+export const BACKBONE = () => brandOr('poster-backbone.jpg', 'preset:backbone');
+export const LOGO = () => brandOr('logo-rray.png', undefined);
 
 /** 힐링헤드스파 세트: 안쪽 벽 모서리(x=0 쪽)에 파티션으로 나눈 방 + 베드 2 + 따뜻한 조명 */
 export function healingSpaZone(shop: Shop, rw = Math.min(4.6, shop.w * 0.52), rd = Math.min(3.4, shop.d * 0.3)): Item[] {
@@ -237,7 +234,7 @@ export function healingSpaZone(shop: Shop, rw = Math.min(4.6, shop.w * 0.52), rd
   ];
 }
 
-export function template(id: TemplateId): { shop: Shop; items: Item[]; spots?: Spot[] } {
+export function template(id: TemplateId): { shop: Shop; items: Item[] } {
   if (id === 'launch') return launchTemplate();
   if (id === 'solo') {
     const shop = baseShop(3.6, 6.0, 2.7);
@@ -288,7 +285,7 @@ export function template(id: TemplateId): { shop: Shop; items: Item[]; spots?: S
     makeItem('counter', { x: 4.6, z: 6.6, rot: 270 }),
     makeItem('pendant', { x: 4.6, z: 6.6 }),
     makeItem('ledPanel', { x: 5.6 - 0.03, z: 7.6, rot: 270, y: 1.45 }),
-    ...damageDoctorZone(shop, 3.6),
+    ...damageDoctorZone(shop, 3.6).map((it) => ({ ...it, pkg: 'damage' as const })),
     makeItem('xbanner', { x: 4.3, z: 0.6, rot: 180 }), // 거리·입구 쪽을 보게
     makeItem('sheet', { name: '유리창 시트지', x: 2.2, z: 0.005, rot: 0, y: 0.05, size: { w: 1.6, d: 0.01, h: 0.9 }, image: 'preset:newProduct' }),
     makeItem('sign', { x: 2.8, text: 'HAIR STUDIO', sub: 'DAMAGE DOCTOR 특화매장' }),
@@ -297,57 +294,33 @@ export function template(id: TemplateId): { shop: Shop; items: Item[]; spots?: S
   return { shop, items };
 }
 
-/** Rray 런칭쇼 특화매장: 넓은 매장에 브랜드 경험 동선 (입구 → 카운터 → 신제품 → 데미지닥터 → 헤드스파) */
-function launchTemplate(): { shop: Shop; items: Item[]; spots: Spot[] } {
+/** Rray 런칭쇼 특화매장: 처음엔 평범한 미용실 → 패키지 버튼으로 외관·카운터·신제품·데미지닥터·헤드스파를 입힌다 */
+function launchTemplate(): { shop: Shop; items: Item[] } {
   const W = 9.0, D = 12.0;
-  const shop = { ...baseShop(W, D, 3.0), doorX: W - 1.1, doorW: 1.2, floor: 'lightTile' as FloorFinishId, walls: '#f3f1ed', fascia: BRAND.deep, accent: { wall: 'right' as Wall, color: '#ece6dd' } };
+  const shop = { ...baseShop(W, D, 3.0), doorX: W - 1.1, doorW: 1.2, floor: 'lightTile' as FloorFinishId, walls: '#f3f1ed', fascia: PLAIN_FASCIA };
   const items: Item[] = [
-    // 외관
-    makeItem('sign', { x: W / 2, size: { w: 4.2, d: 0.15, h: 0.7 }, color: '#ffffff', textColor: '#1d1e20', text: '알레이헤어', sub: '신제품 특화매장 · Healing Head Spa', logo: LOGO() }),
-    makeItem('projSign', { x: 0.35, color: '#ffffff', textColor: '#1d1e20', text: '알레이헤어', logo: LOGO() }),
-    makeItem('sheet', { name: '유리 시트지 BACKBONE', x: 1.0, z: 0.005, y: 0.25, size: { w: 1.1, d: 0.01, h: 1.55 }, image: BACKBONE() }),
-    makeItem('sheet', { name: '유리 시트지 헤드스파', x: 2.3, z: 0.005, y: 0.25, size: { w: 1.1, d: 0.01, h: 1.55 }, image: HEALING() }),
-    makeItem('xbanner', { name: '입구 X배너', x: W - 2.2, z: 0.7, rot: 180, image: BACKBONE() }),
     // 대기
     makeItem('sofa', { x: 4.4, z: 0.55 }),
     makeItem('plant', { x: 0.4, z: 0.45 }),
     makeItem('plant', { x: W - 0.4, z: 1.9 }),
-    // 카운터 + 로고월
-    makeItem('counter', { x: W - 1.2, z: 3.0, rot: 270, size: { w: 1.5, d: 0.55, h: 1.05 }, logo: LOGO() }),
+    // 카운터
+    makeItem('counter', { x: W - 1.2, z: 3.0, rot: 270, size: { w: 1.5, d: 0.55, h: 1.05 } }),
     makeItem('pendant', { x: W - 1.2, z: 3.0 }),
-    makeItem('logoWall', { x: W - 0.025, z: 3.0, rot: 270, y: 1.35, size: { w: 2.2, d: 0.05, h: 1.0 }, logo: LOGO(), text: '알레이헤어', sub: '' }),
     // 시술 스테이션
     ...[3.0, 4.2, 5.4, 6.6].map((z) => makeItem('station', { x: 0.55, z, rot: 90 })),
     makeItem('trolley', { x: 0.35, z: 7.6 }),
     makeItem('rail', { x: 1.7, z: 4.8, rot: 90, size: { w: 4.2, d: 0.06, h: 0.12 } }),
-    // 신제품 런칭 존 (가운데)
-    makeItem('zone', { name: '신제품 런칭 존', x: 4.4, z: 4.5, size: { w: 2.4, d: 2.4, h: 0.01 }, text: 'NEW LAUNCH · BACKBONE' }),
-    makeItem('cube', { name: '런칭 큐브 LED', x: 4.4, z: 4.3, image: BACKBONE() }),
-    makeItem('xbanner', { name: '런칭 X배너', x: 3.6, z: 5.3, rot: 180, image: BACKBONE() }),
-    makeItem('display', { name: '런칭 진열장', x: 5.2, z: 5.45, rot: 180, color: '#ffffff' }),
-    makeItem('rail', { name: '런칭 레일 조명', x: 4.4, z: 4.5, size: { w: 2.0, d: 0.06, h: 0.12 } }),
-    // 데미지닥터 존 (오른쪽 벽)
-    ...damageDoctorZone(shop, 6.9),
     // 샴푸
     ...[6.0, 7.0, 8.0].map((x) => makeItem('shampoo', { x, z: D - 0.65, rot: 180 })),
-    makeItem('ledPanel', { x: 7.0, z: D - 0.03, rot: 180, y: 1.55, image: 'preset:promo' }),
     makeItem('ledLine', { x: 7.0, z: D - 1.4, size: { w: 2.4, d: 0.05, h: 0.04 } }),
-    // 힐링헤드스파 (안쪽 왼편)
-    ...healingSpaZone(shop),
   ];
-  const spots: Spot[] = [
-    { title: '외관 · 간판', caption: '로고 간판 · 돌출 간판 · 유리 시트지 — 지나가는 고객에게 첫인상부터 Rray를', view: 'front' },
-    { title: '입구 · 카운터', caption: '로고월과 카운터 로고 — 들어서는 순간 브랜드 경험이 시작됩니다', pos: [W * 0.3, 1.65, 0.9], target: [W - 0.2, 1.3, 3.0] },
-    { title: '신제품 런칭 존', caption: '큐브 LED · X배너 · 바닥 존으로 신제품 BACKBONE에 시선을 모읍니다', pos: [1.9, 1.75, 1.6], target: [4.6, 1.0, 4.8] },
-    { title: '데미지닥터 존', caption: '벽 그래픽 · 네온 · 레일 조명 — 손상모 케어 상담이 자연스럽게', pos: [6.0, 1.7, 3.7], target: [W - 0.3, 1.25, 6.9] },
-    { title: 'Healing Head Spa', caption: '파티션으로 나눈 조용한 헤드스파 공간 · 따뜻한 조명과 Rray 연구소 감성', pos: [2.6, 3.9, 5.2], target: [2.3, 0.7, 10.2] },
-    { title: '매장 전체', caption: 'Rray가 특화매장 인테리어를 3D로 먼저 보여 드리고 함께 완성합니다', view: 'overview' },
-  ];
-  return { shop, items, spots };
+  return { shop, items };
 }
 
+/** 패키지를 넣기 전 외관 간판 띠 색 */
+export const PLAIN_FASCIA = '#3a3b3e';
 
 export const defaultProject = (): Project => {
   const t = template('launch');
-  return { name: 'Rray 특화매장 시안', template: 'launch', shop: t.shop, items: t.items, night: false, spots: t.spots };
+  return { name: 'Rray 특화매장 시안', template: 'launch', shop: t.shop, items: t.items, night: false };
 };

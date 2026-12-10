@@ -1,18 +1,22 @@
 // 미용실 3D 시안 앱: 데스크톱 = 왼쪽 패널 + 3D / 모바일 = 3D + 아래 탭·시트
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { useIsMobile } from '../ui/useIsMobile';
 import { SalonScene } from './Scene';
 import { redo, undo, useSalon, type CameraPreset, type Panel } from './store';
 import { CatalogPanel, Inspector, ShopPanel } from './ui';
-import { DEFAULT_SPOTS } from './data';
-import { usePresent } from './present';
+import type { Kind } from './data';
+import { readImage } from './images';
+import { hasPkg, PACKAGES, pkgDef, tourSteps } from './packages';
+import { usePresent, useWalk } from './present';
+import { walkApi } from './walk';
 
 const CAMS: { id: CameraPreset; label: string }[] = [
   { id: 'overview', label: '전체' },
   { id: 'front', label: '외관' },
   { id: 'inside', label: '내부' },
   { id: 'top', label: '위에서' },
+  { id: 'walk', label: '🚶 걸어보기' },
 ];
 
 /** 지금 3D 화면 → PNG. 아티팩트 화면은 다운로드가 막힐 수 있어 미리보기 창에서 저장하게 한다 */
@@ -145,6 +149,8 @@ function startPresent() {
   const s = useSalon.getState();
   s.select(null);
   s.setPanel(null);
+  useWalk.getState().setPlacing(null);
+  if (s.camera.preset === 'walk') s.goCamera('overview');
   usePresent.getState().start();
   document.documentElement.requestFullscreen?.().catch(() => {});
 }
@@ -153,31 +159,43 @@ function stopPresent() {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
 
-/** 발표 모드: 3D 전체 화면 + 장면 자막 + 넘기기 + 브랜딩 전/후 */
+const REVEAL_DELAY = 1450; // 카메라가 도착한 뒤 물건이 '딱' 세팅되도록
+
+/** 발표 모드: 평범한 매장 → 패키지가 하나씩 세팅되며 업그레이드 */
 function PresentView() {
   const p = usePresent();
-  const spots = useSalon((s) => s.project.spots) ?? DEFAULT_SPOTS;
+  const shop = useSalon((s) => s.project.shop);
+  const steps = useMemo(() => tourSteps(shop), [shop]);
   const night = useSalon((s) => s.project.night);
   const setNight = useSalon((s) => s.setNight);
   const name = useSalon((s) => s.project.name);
-  const count = spots.length;
-  const spot = spots[p.i % count];
+  const count = steps.length;
+  const step = steps[p.i];
   const next = () => p.go(p.i + 1, count);
   const prev = () => p.go(p.i - 1, count);
+  // 앞으로 가면: 카메라 이동 → 잠시 뒤 세팅
+  useEffect(() => {
+    if (p.shown >= p.i) return;
+    const t = window.setTimeout(() => usePresent.getState().reveal(usePresent.getState().i), REVEAL_DELAY);
+    return () => window.clearTimeout(t);
+  }, [p.i, p.shown]);
   useEffect(() => {
     if (!p.auto) return;
-    const t = window.setTimeout(() => usePresent.getState().go(usePresent.getState().i + 1, count), 6500);
+    const t = window.setTimeout(() => {
+      const st = usePresent.getState();
+      if (st.i >= count - 1) st.toggleAuto();
+      else st.go(st.i + 1, count);
+    }, 7000);
     return () => window.clearTimeout(t);
-  }, [p.auto, p.i, p.n, count]);
+  }, [p.auto, p.i, count]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const st = usePresent.getState();
       if (e.key === 'Escape') stopPresent();
-      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') {
         e.preventDefault();
         st.go(st.i + 1, count);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') st.go(st.i - 1, count);
-      else if (e.key.toLowerCase() === 'b') st.toggleBefore();
       else if (e.key.toLowerCase() === 'n') useSalon.getState().setNight(!useSalon.getState().project.night);
     };
     window.addEventListener('keydown', on);
@@ -189,14 +207,15 @@ function PresentView() {
       document.removeEventListener('fullscreenchange', fs);
     };
   }, [count]);
+  const done = !!step.pkg && p.shown >= p.i;
   const pill = 'pointer-events-auto rounded-full px-3.5 py-2 text-[13px] font-semibold backdrop-blur transition';
   return (
     <div className="fixed inset-0 bg-black text-white" data-testid="present">
       <SceneGuard>
         <SalonScene />
       </SceneGuard>
-      {/* 위: 브랜드 + 나가기 */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/45 to-transparent p-4 sm:p-6">
+      {/* 위: 브랜드 + 단계 + 나가기 */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/45 to-transparent p-4 sm:p-6">
         <div className="flex items-center gap-2.5">
           <span className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-black" style={{ background: '#E8002D' }}>
             R
@@ -206,13 +225,24 @@ function PresentView() {
             <p className="text-[15px] font-bold leading-tight">{name}</p>
           </div>
         </div>
+        <div className="hidden flex-1 justify-center gap-1.5 pt-2 md:flex">
+          {steps.slice(1, -1).map((st, k) => {
+            const on = p.shown >= k + 1;
+            return (
+              <span key={k} className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-500" style={{ background: on ? '#E8002D' : 'rgba(255,255,255,0.14)', opacity: on ? 1 : 0.75 }}>
+                {on ? '✓ ' : ''}
+                {st.title}
+              </span>
+            );
+          })}
+        </div>
         <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={stopPresent} data-testid="present-exit">
           ✕ 나가기
         </button>
       </div>
-      {p.before && (
-        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-[13px] font-semibold" data-testid="before-badge">
-          BEFORE · 기본 매장
+      {step.pkg && (
+        <div key={`${p.i}-${done}`} className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 animate-[salon-pop_0.45s_ease-out] rounded-full px-4 py-1.5 text-[13px] font-bold shadow-lg md:top-24" style={{ background: done ? '#E8002D' : 'rgba(0,0,0,0.55)' }} data-testid="present-badge">
+          {done ? `✦ ${pkgDef(step.pkg).name} 세팅 완료` : `${pkgDef(step.pkg).name} 세팅 중…`}
         </div>
       )}
       {/* 아래: 자막 + 조작 */}
@@ -220,31 +250,33 @@ function PresentView() {
         <div className="mx-auto max-w-4xl">
           <div className="flex items-center gap-2 text-[12px] font-bold tracking-[0.14em]" style={{ color: '#ff5a73' }}>
             <span className="inline-block h-[2px] w-6" style={{ background: '#E8002D' }} />
-            {String(p.i + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            {p.i === 0 ? 'BEFORE' : p.i === count - 1 ? 'AFTER' : `STEP ${p.i} / ${count - 2}`}
           </div>
           <h2 className="mt-1 text-[24px] font-extrabold tracking-tight sm:text-[34px]" data-testid="present-title">
-            {spot.title}
+            {step.title}
           </h2>
-          <p className="mt-1 max-w-2xl text-[14px] leading-relaxed opacity-90 sm:text-[17px]">{spot.caption}</p>
+          <p className="mt-1 max-w-2xl text-[14px] leading-relaxed opacity-90 sm:text-[17px]">{step.caption}</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={prev} aria-label="이전 장면">
+            <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={prev} disabled={p.i === 0} aria-label="이전 장면">
               ◀
             </button>
-            <button className={`${pill} bg-white text-black`} onClick={next} data-testid="present-next" aria-label="다음 장면">
-              다음 ▶
-            </button>
+            {p.i < count - 1 ? (
+              <button className={`${pill} bg-white text-black`} onClick={next} data-testid="present-next" aria-label="다음 장면">
+                {p.i === 0 ? 'Rray 입히기 ▶' : '다음 ▶'}
+              </button>
+            ) : (
+              <button className={`${pill} bg-white text-black`} onClick={() => p.go(0, count)} data-testid="present-restart">
+                ↺ 처음부터
+              </button>
+            )}
             <button className={`${pill} ${p.auto ? 'bg-[#E8002D]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
               {p.auto ? '❚❚ 자동 멈춤' : '⟳ 자동 재생'}
-            </button>
-            <span className="mx-1 hidden h-5 w-px bg-white/25 sm:inline-block" />
-            <button className={`${pill} ${p.before ? 'bg-white text-black' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleBefore} data-testid="present-before">
-              {p.before ? 'AFTER 보기' : 'BEFORE 보기'}
             </button>
             <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={() => setNight(!night)}>
               {night ? '☀ 낮' : '🌙 밤'}
             </button>
             <div className="ml-auto hidden gap-1.5 sm:flex">
-              {spots.map((sp, k) => (
+              {steps.map((sp, k) => (
                 <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? '#E8002D' : 'rgba(255,255,255,0.45)' }} />
               ))}
             </div>
@@ -261,10 +293,120 @@ function CameraBar() {
   return (
     <div className="pointer-events-auto flex gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/95 p-1 shadow-sm backdrop-blur">
       {CAMS.map((c) => (
-        <button key={c.id} onClick={() => go(c.id)} className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold ${preset === c.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text)]'}`} data-testid={`cam-${c.id}`}>
+        <button key={c.id} onClick={() => go(c.id)} className={`rounded-lg px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${preset === c.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text)]'}`} data-testid={`cam-${c.id}`}>
           {c.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Rray 패키지 버튼: 누르면 그 자리에 딱 세팅(다시 누르면 빠짐) */
+function PackageBar({ mobile }: { mobile: boolean }) {
+  const items = useSalon((s) => s.project.items);
+  const toggle = useSalon((s) => s.togglePkg);
+  const setAll = useSalon((s) => s.setAllPkgs);
+  const all = PACKAGES.every((p) => hasPkg(items, p.id));
+  return (
+    <div className={`pointer-events-auto flex items-center gap-1.5 ${mobile ? 'max-w-full overflow-x-auto px-2 pb-1' : 'flex-wrap justify-center rounded-2xl border border-[var(--border)] bg-[var(--panel)]/95 p-1.5 shadow-md backdrop-blur'}`} data-testid="pkg-bar">
+      {!mobile && <span className="px-1.5 text-[11px] font-bold tracking-[0.12em] text-[var(--accent)]">RRAY 세팅</span>}
+      {PACKAGES.map((p) => {
+        const on = hasPkg(items, p.id);
+        return (
+          <button
+            key={p.id}
+            onClick={() => toggle(p.id)}
+            title={p.desc}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm' : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)]'}`}
+            style={p.id === 'spa' ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive', fontWeight: 700 } : undefined}
+            data-testid={`pkg-${p.id}`}
+          >
+            {on ? '✓ ' : '＋ '}
+            {p.name}
+          </button>
+        );
+      })}
+      <button onClick={() => setAll(!all)} className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--accent)]" data-testid={all ? 'pkg-none' : 'pkg-all'}>
+        {all ? '모두 빼기' : '전체 세팅'}
+      </button>
+    </div>
+  );
+}
+
+const PLACE_KINDS: { kind: Kind; label: string; icon: string }[] = [
+  { kind: 'poster', label: '액자', icon: '🖼' },
+  { kind: 'sheet', label: '시트지', icon: '🟥' },
+  { kind: 'ledPanel', label: 'LED 화면', icon: '📺' },
+  { kind: 'neon', label: '네온 글자', icon: '💡' },
+];
+
+/** 걸어보기 도구: 벽에 붙일 것 고르기 + 이동 버튼 */
+function WalkBar({ mobile }: { mobile: boolean }) {
+  const placing = useWalk((s) => s.placing);
+  const setPlacing = useWalk((s) => s.setPlacing);
+  const go = useSalon((s) => s.goCamera);
+  const file = useRef<HTMLInputElement>(null);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const { src, aspect } = await readImage(f);
+    // 긴 변 90cm 액자
+    const w = aspect >= 1 ? 0.9 : 0.9 * aspect;
+    const h = aspect >= 1 ? 0.9 / aspect : 0.9;
+    setPlacing({ kind: 'poster', image: src, size: { w: Math.round(w * 100) / 100, d: 0.02, h: Math.round(h * 100) / 100 }, name: '내 사진 액자', label: '내 사진 액자' });
+  };
+  const btn = 'shrink-0 rounded-xl px-3 py-2 text-[13px] font-semibold transition';
+  return (
+    <div className="pointer-events-none flex flex-col items-center gap-2">
+      {placing ? (
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-[13px] font-bold text-white shadow-lg" data-testid="placing-hint">
+          👆 {placing.label} — 붙일 벽을 누르세요
+          <button className="rounded-full bg-white/25 px-2 py-0.5 text-[12px]" onClick={() => setPlacing(null)}>
+            취소
+          </button>
+        </div>
+      ) : (
+        !mobile && <p className="rounded-full bg-black/45 px-3 py-1 text-[12px] text-white">드래그: 둘러보기 · 더블클릭: 그 자리로 이동 · 방향키/WASD: 걷기 · 휠: 확대</p>
+      )}
+      <div className={`pointer-events-auto flex items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/95 p-1.5 shadow-md backdrop-blur ${mobile ? 'max-w-[calc(100vw-16px)] overflow-x-auto' : ''}`} data-testid="walk-bar">
+        {PLACE_KINDS.map((k) => (
+          <button key={k.kind} className={`${btn} ${placing?.kind === k.kind && !placing.image ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--accent-soft)]'}`} onClick={() => setPlacing({ kind: k.kind, label: k.label })} data-testid={`walk-place-${k.kind}`}>
+            {k.icon} {k.label}
+          </button>
+        ))}
+        <button className={`${btn} ${placing?.image ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--accent-soft)]'}`} onClick={() => file.current?.click()} data-testid="walk-photo">
+          📷 내 사진
+        </button>
+        <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => (onFile(e.target.files?.[0]), (e.target.value = ''))} data-testid="walk-photo-file" />
+        <span className="mx-1 h-6 w-px shrink-0 bg-[var(--border)]" />
+        <button className={`${btn} hover:bg-[var(--accent-soft)]`} onClick={() => walkApi.turn(30)} aria-label="왼쪽으로 돌기">
+          ↶
+        </button>
+        <button className={`${btn} hover:bg-[var(--accent-soft)]`} onClick={() => walkApi.step(0.9)} data-testid="walk-forward">
+          ▲ 앞으로
+        </button>
+        <button className={`${btn} hover:bg-[var(--accent-soft)]`} onClick={() => walkApi.turn(-30)} aria-label="오른쪽으로 돌기">
+          ↷
+        </button>
+        <button className={`${btn} text-[var(--muted)] hover:text-[var(--accent)]`} onClick={() => go('overview')} data-testid="walk-exit">
+          ✕ 나가기
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OrbitHint() {
+  const walk = useSalon((s) => s.camera.preset === 'walk');
+  if (walk) return null;
+  return <p className="pointer-events-none absolute left-3 top-16 text-[11px] text-[var(--muted)]">드래그: 회전 · 오른쪽 드래그: 이동 · 휠: 확대 · 물건을 끌어 옮기기</p>;
+}
+
+/** 3D 위에 뜨는 도구: 걸어보기 중이면 걸어보기 도구, 아니면 패키지 버튼 */
+function Overlay({ mobile }: { mobile: boolean }) {
+  const walk = useSalon((s) => s.camera.preset === 'walk');
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${mobile ? 'bottom-2' : 'bottom-4'}`}>
+      {walk ? <WalkBar mobile={mobile} /> : <PackageBar mobile={mobile} />}
     </div>
   );
 }
@@ -307,7 +449,8 @@ function Desktop() {
           <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
             <CameraBar />
           </div>
-          <p className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-[var(--muted)]">드래그: 회전 · 오른쪽 드래그: 이동 · 휠: 확대 · 물건을 끌어 옮기기</p>
+          <OrbitHint />
+          <Overlay mobile={false} />
         </main>
       </div>
     </div>
@@ -329,6 +472,7 @@ function Mobile() {
         <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
           <CameraBar />
         </div>
+        {!panel && <Overlay mobile />}
         {panel && (
           <div className="absolute inset-x-0 bottom-0 max-h-[58%] overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--panel)] p-4 pb-6 shadow-[0_-6px_24px_rgba(0,0,0,0.12)]" data-testid="sheet">
             <div className="mb-2 flex items-center justify-between">

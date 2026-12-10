@@ -6,6 +6,7 @@ import { BRAND_ASSETS, resolveSrc } from './brand';
 import { presetDataUrl } from './graphics';
 import { imageAspect, readImage, readLogo } from './images';
 import { checks, wallOf } from './place';
+import { hasPkg, PACKAGES } from './packages';
 import { useSalon } from './store';
 
 const cm = (m: number) => Math.round(m * 100);
@@ -79,8 +80,8 @@ const LIGHT_COLORS = ['#fff1d6', '#ffe2b8', '#ffffff', '#e6f0ff', '#ff6a80', '#7
 // ── 물건 추가 ──
 export function CatalogPanel() {
   const add = useSalon((s) => s.add);
-  const addZone = useSalon((s) => s.addZoneSet);
-  const addSpa = useSalon((s) => s.addSpaSet);
+  const items = useSalon((s) => s.project.items);
+  const toggle = useSalon((s) => s.togglePkg);
   const setPanel = useSalon((s) => s.setPanel);
   const pick = (fn: () => void) => {
     fn();
@@ -88,24 +89,29 @@ export function CatalogPanel() {
   };
   return (
     <div className="space-y-4" data-testid="catalog">
-      <button
-        onClick={() => pick(addZone)}
-        className="w-full rounded-2xl p-3 text-left text-white shadow-sm"
-        style={{ background: `linear-gradient(120deg, ${BRAND.deep}, ${BRAND.red})` }}
-        data-testid="add-zone-set"
-      >
-        <div className="text-[15px] font-extrabold tracking-tight">＋ 데미지닥터 존 세트</div>
-        <div className="mt-0.5 text-[12px] opacity-85">바닥 표시 · 벽 그래픽 · 네온 · 큐브 LED · 진열장 · 레일 조명 한 번에</div>
-      </button>
-      <button
-        onClick={() => pick(addSpa)}
-        className="w-full rounded-2xl p-3 text-left shadow-sm"
-        style={{ background: 'linear-gradient(120deg, #efe4d2, #CFCBBF)', color: '#5b4632' }}
-        data-testid="add-spa-set"
-      >
-        <div className="text-[15px] font-extrabold tracking-tight" style={{ fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' }}>＋ Healing Head Spa 세트</div>
-        <div className="mt-0.5 text-[12px] opacity-85">안쪽 모서리에 파티션 방 · 스파 베드 2 · 따뜻한 조명 · 포스터 · 네온</div>
-      </button>
+      <Section title="Rray 세팅 (누르면 한 번에)">
+        <div className="space-y-1.5">
+          {PACKAGES.map((p) => {
+            const on = hasPkg(items, p.id);
+            const spa = p.id === 'spa';
+            return (
+              <button
+                key={p.id}
+                onClick={() => toggle(p.id)}
+                className="w-full rounded-2xl p-3 text-left shadow-sm transition"
+                style={on ? { background: spa ? 'linear-gradient(120deg, #d9c6a8, #b89a72)' : `linear-gradient(120deg, ${BRAND.deep}, ${BRAND.red})`, color: '#fff' } : { background: spa ? 'linear-gradient(120deg, #f4ede2, #e6dccd)' : 'var(--accent-soft)', color: spa ? '#5b4632' : 'var(--text)' }}
+                data-testid={`cat-pkg-${p.id}`}
+              >
+                <div className="flex items-center justify-between text-[15px] font-extrabold tracking-tight" style={spa ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' } : undefined}>
+                  <span>{p.name}</span>
+                  <span className="font-sans text-[12px] font-semibold opacity-90">{on ? '✓ 세팅됨 · 빼기' : '＋ 세팅'}</span>
+                </div>
+                <div className="mt-0.5 text-[12px] opacity-80">{p.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
       {CATEGORIES.map((cat) => (
         <Section key={cat} title={cat}>
           <div className="grid grid-cols-2 gap-1.5">

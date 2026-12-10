@@ -73,5 +73,9 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 빌드: 메인 빌드에 함께 포함(`salon/index.html`, Vite multi-page) · 아티팩트용 단독 빌드 `npm run build:salon` → `dist-salon/`.
 - 테스트: `src/tests/salon.test.ts`, `e2e/salon.spec.ts` → `screenshots/salon/`. 테스트 훅 `window.__salon.itemScreen(id)`, `window.__salonStore`.
 - 브랜드 자료: `salon-brand/`(gitignore — 공개 저장소에 안 올림, 빌드에만 포함). `brand.ts`가 `import.meta.glob`으로 읽고 `brand:<파일>`로 참조, 없으면 `brandOr()`로 기본 그래픽.
-- 런칭쇼(2026-12): 기본 템플릿 `launch`(9×12m, 카운터+로고월·신제품 존·데미지닥터·샴푸·힐링헤드스파). 새 종류 spaBed·partition·logoWall, 글자체 `font: 'script'`. 세트 `healingSpaZone()`(버튼 `add-spa-set`).
-- 발표 모드(`present.ts`, 되돌리기·저장과 분리): `project.spots` 장면 투어(없으면 `DEFAULT_SPOTS`), ◀▶·스페이스·자동 재생, BEFORE/AFTER(`isPromo` 물건 숨김), Esc 나가기. 폰 세로 화면은 화각 66°.
+- 런칭쇼(2026-12): 기본 템플릿 `launch` = 9×12m **평범한 미용실**(브랜딩 없음). 저장 키 `salon3d:v2`(v1 = 예전 작은 매장).
+- **Rray 패키지**(`packages.ts`): facade·counter·launch·damage·spa. `Item.pkg`로 표시, `setPkg()`로 넣고 빼기(카운터 로고·간판 띠 색 patch 포함). 3D 아래 패키지 바(`pkg-*`)·물건 탭(`cat-pkg-*`), 켜면 카메라가 그 존으로 날아감(`useFly` → Scene `Flyer`).
+- 새로 생긴 물건은 튀어나오는 효과(`appearAt`, Items가 새 id 감지). 새 종류 spaBed·partition·logoWall, 글자체 `font: 'script'`.
+- 발표 모드(`present.ts`): `tourSteps()` 7단계(평범한 매장 → 패키지 5개 하나씩 → 완성). 카메라 도착 1.45초 뒤 `reveal` → 그 패키지 세팅. 저장된 매장은 안 바뀜(`presentView`).
+- 걸어보기(`walk.tsx`, 카메라 프리셋 'walk'): 눈높이 1.6m, 드래그 = 둘러보기, 더블클릭/더블탭 = 그 자리로, 방향키·WASD, 휠 = 화각. 도구(액자·시트지·LED·네온·내 사진) 고르고 벽 클릭 → `wallHit()`로 그 벽 그 높이에 붙임. 걸어보기 중 바닥 물건은 끌지 않음.
+- 성능: 장식 조명(pointLight·spot)은 밤에만, 레일은 스팟 1개, dpr 최대 1.5, ItemNode memo.

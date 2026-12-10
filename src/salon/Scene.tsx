@@ -1,15 +1,17 @@
 // 미용실 3D 장면: 매장(유리 파사드·간판 띠·벽·천장) + 거리 + 조명(주간/야간) + 카메라 + 물건 드래그
 import { Edges, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, events, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { getFloorTexture } from '../scene/materials';
-import { DEFAULT_SPOTS, isPromo, mountOf, type Item, type Shop, type Wall } from './data';
+import { mountOf, type Item, type Shop, type Wall } from './data';
 import { ItemModel } from './models';
 import { baseY, checks, FASCIA_EXTRA, glassTop, T, wallOf } from './place';
 import { beginDrag, dragTo, endDrag, useSalon, type CameraPreset } from './store';
-import { usePresent } from './present';
+import { presentView, tourSteps } from './packages';
+import { appearAt, useFly, usePresent } from './present';
+import { WalkControls } from './walk';
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 const ACCENT = '#E8002D';
@@ -349,7 +351,9 @@ function CameraRig() {
   const shopRef = useRef(shop);
   shopRef.current = shop;
   useEffect(() => {
-    if (!controls) return;
+    if (!controls || cam.preset === 'walk') return; // 걸어보기는 WalkControls가 맡는다
+    flight.current = null;
+    setFov(camera, 42);
     const { pos, target } = cameraPose(cam.preset, shopRef.current, aspectRef.current);
     camera.position.set(...pos);
     controls.target.set(...target);
@@ -365,56 +369,84 @@ function CameraRig() {
   return null;
 }
 
-/** 발표 모드: 장면 위치로 부드럽게 카메라 이동 */
-function TourRig() {
-  const p = usePresent();
-  const spots = useSalon((s) => s.project.spots) ?? DEFAULT_SPOTS;
-  const shop = useSalon((s) => s.project.shop);
+function setFov(camera: THREE.Camera, fov: number) {
+  if (!(camera instanceof THREE.PerspectiveCamera) || camera.fov === fov) return;
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+
+/** 지금 날고 있는 카메라 이동(다른 이동이 시작되면 끊긴다) */
+const flight: { current: null | { t0: number; dur: number; fp: THREE.Vector3; ft: THREE.Vector3; tp: THREE.Vector3; tt: THREE.Vector3; f0: number; f1: number } } = { current: null };
+
+/** 장면(Spot) 위치로 부드럽게 카메라 이동: 발표 모드·패키지 버튼 공용 */
+function Flyer() {
+  const req = useFly((s) => s.req);
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const size = useThree((s) => s.size);
-  const anim = useRef<null | { t0: number; fp: THREE.Vector3; ft: THREE.Vector3; tp: THREE.Vector3; tt: THREE.Vector3 }>(null);
+  const shop = useSalon((s) => s.project.shop);
   useEffect(() => {
-    if (!p.on || !controls) return;
-    const spot = spots[p.i % spots.length];
+    if (!req || !controls || useSalon.getState().camera.preset === 'walk') return;
     const aspect = size.width / Math.max(1, size.height);
     let pos: [number, number, number], target: [number, number, number];
-    if (spot.view || !spot.pos || !spot.target) ({ pos, target } = cameraPose(spot.view ?? 'overview', shop, aspect));
+    if (req.view || !req.pos || !req.target) ({ pos, target } = cameraPose(req.view ?? 'overview', shop, aspect));
     else {
-      pos = spot.pos;
-      target = spot.target;
+      pos = req.pos;
+      target = req.target;
     }
-    // 세로 화면(폰)에서는 매장 안 장면이 너무 좁게 보이니 화각을 넓힌다
-    if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = aspect < 0.9 && !spot.view ? 66 : 42;
-      camera.updateProjectionMatrix();
-    }
-    anim.current = { t0: performance.now(), fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...pos), tt: new THREE.Vector3(...target) };
+    // 세로 화면(폰)에서는 매장 안 장면이 좁게 보이니 화각을 넓힌다
+    const f1 = aspect < 0.9 && !req.view ? 66 : 42;
+    const f0 = camera instanceof THREE.PerspectiveCamera ? camera.fov : 42;
+    flight.current = { t0: performance.now(), dur: 1500, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...pos), tt: new THREE.Vector3(...target), f0, f1 };
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.on, p.i, p.n, controls]);
+  }, [req, controls]);
   useFrame(() => {
-    const a = anim.current;
+    const a = flight.current;
     if (!a || !controls) return;
-    const t = Math.min(1, (performance.now() - a.t0) / 1600);
+    const t = Math.min(1, (performance.now() - a.t0) / a.dur);
     const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     camera.position.lerpVectors(a.fp, a.tp, e);
     controls.target.lerpVectors(a.ft, a.tt, e);
+    setFov(camera, Math.round(a.f0 + (a.f1 - a.f0) * e));
     controls.update();
     if (t < 1) invalidate();
-    else anim.current = null;
+    else flight.current = null;
   });
-  // 전/후 바꿀 때 다시 그리기
-  useEffect(() => invalidate(), [p.before, invalidate]);
-  // 발표가 끝나면 원래 화각으로
-  useEffect(() => {
-    if (p.on || !(camera instanceof THREE.PerspectiveCamera) || camera.fov === 42) return;
-    camera.fov = 42;
-    camera.updateProjectionMatrix();
-    invalidate();
-  }, [p.on, camera, invalidate]);
   return null;
+}
+
+/** 발표 모드: 장면이 바뀌면 그곳으로 날아가고, 끝나면 화각을 되돌린다 */
+function TourRig() {
+  const on = usePresent((s) => s.on);
+  const i = usePresent((s) => s.i);
+  const shop = useSalon((s) => s.project.shop);
+  const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!on) return;
+    useFly.getState().fly(tourSteps(shop)[i]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, i]);
+  useEffect(() => {
+    if (on) return;
+    setFov(camera, 42);
+    invalidate();
+  }, [on, camera, invalidate]);
+  return null;
+}
+
+/** 지금 화면에 그릴 매장(발표 모드면 공개된 패키지만) */
+function useView(): { shop: Shop; items: Item[] } {
+  const project = useSalon((s) => s.project);
+  const on = usePresent((s) => s.on);
+  const shown = usePresent((s) => s.shown);
+  return useMemo(() => {
+    if (!on) return { shop: project.shop, items: project.items };
+    const rev = new Set(tourSteps(project.shop).slice(0, shown + 1).flatMap((st) => (st.pkg ? [st.pkg] : [])));
+    return presentView(project, rev);
+  }, [project, on, shown]);
 }
 
 // ── 물건 + 드래그 ──
@@ -422,20 +454,47 @@ const plane = new THREE.Plane();
 const hit = new THREE.Vector3();
 const ray = new THREE.Raycaster();
 
-function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; night: boolean; selected: boolean; warn: boolean }) {
+const ItemNode = memo(function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; night: boolean; selected: boolean; warn: boolean }) {
   const m = mountOf(it.kind);
   const ref = useCut(m === 'wall' ? wallOf(it.rot) : null);
   const { camera, gl, controls } = useThree() as unknown as { camera: THREE.Camera; gl: THREE.WebGLRenderer; controls: OrbitControlsImpl | null };
   const y = baseY(it, shop);
+  const invalidate = useThree((s) => s.invalidate);
+  // 새로 나타난 물건: 바닥(붙은 면)에서 '툭' 튀어나오는 효과
+  const pop = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (appearAt.has(it.id) && pop.current) pop.current.scale.setScalar(0.0001);
+  }, [it.id]);
+  useFrame(() => {
+    const t0 = appearAt.get(it.id);
+    const g = pop.current;
+    if (t0 === undefined || !g) return;
+    const t = (performance.now() - t0) / 520;
+    if (t >= 1) {
+      g.scale.setScalar(1);
+      appearAt.delete(it.id);
+    } else if (t <= 0) g.scale.setScalar(0.0001);
+    else {
+      const c = 1.70158; // easeOutBack: 살짝 커졌다 제자리
+      const k = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+      g.scale.set(Math.max(0.0001, Math.min(1, t * 2.2)), Math.max(0.0001, k), Math.max(0.0001, Math.min(1, t * 2.2)));
+    }
+    invalidate();
+  });
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
     if (e.button !== 0 || usePresent.getState().on) return;
+    // 걸어보기 중엔 바닥 표시(존)는 그냥 바닥처럼 — 더블클릭 이동을 막지 않게
+    if (useSalon.getState().camera.preset === 'walk' && it.kind === 'zone') return;
     // 컷어웨이로 숨은 물건은 건너뛰고 그 뒤 물건이 잡히게
     if (!isShown(e.eventObject)) return;
     e.stopPropagation();
     const st = useSalon.getState();
+    const walking = st.camera.preset === 'walk';
     st.select(it.id);
-    st.setPanel('item');
+    // 걸어보기: 폰에선 시트가 화면을 가리지 않게 선택만, 바닥 물건은 끌지 않음(드래그 = 둘러보기)
+    if (!(walking && isMobile())) st.setPanel('item');
+    if (walking && m !== 'wall') return;
     if (!beginDrag(it.id)) return;
     if (controls) controls.enabled = false;
     // 끌 평면: 벽 물건 = 그 벽 면(좌우·위아래), 외관 = 앞벽 면(좌우·위아래), 바닥 = 바닥, 천장 = 천장 높이 수평면
@@ -464,7 +523,7 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       endDrag(it.id);
-      if (controls) controls.enabled = true;
+      if (controls) controls.enabled = useSalon.getState().camera.preset !== 'walk';
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -474,7 +533,9 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
   const { w, d, h } = it.size;
   return (
     <group ref={ref} position={[it.x, y, it.z]} rotation={[0, (it.rot * Math.PI) / 180, 0]} onPointerDown={onDown} userData={{ itemId: it.id }}>
-      <ItemModel it={it} night={night} />
+      <group ref={pop}>
+        <ItemModel it={it} night={night} />
+      </group>
       {(selected || warn) && (
         <mesh position={[0, h / 2, 0]} raycast={() => null}>
           <boxGeometry args={[w + 0.04, Math.max(h, 0.02) + 0.04, d + 0.04]} />
@@ -484,22 +545,25 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
       )}
     </group>
   );
-}
+});
 
-/** 발표 모드 '브랜딩 전': 홍보물·간판 그래픽을 빼고 기본 매장처럼 */
-function plain(items: Item[]): Item[] {
-  return items
-    .filter((it) => !isPromo(it.kind))
-    .map((it) => (it.kind === 'counter' || it.kind === 'partition' ? { ...it, logo: undefined, image: undefined, text: '' } : it));
-}
-
-function Items() {
-  const all = useSalon((s) => s.project.items);
-  const before = usePresent((s) => s.on && s.before);
-  const items = useMemo(() => (before ? plain(all) : all), [all, before]);
-  const shop = useSalon((s) => s.project.shop);
+function Items({ items, shop }: { items: Item[]; shop: Shop }) {
+  const invalidate = useThree((s) => s.invalidate);
+  // 처음 그린 뒤 새로 생긴 물건은 차례로 튀어나오게(패키지 세팅·발표 모드·추가·되돌리기)
+  const known = useRef<Set<string> | null>(null);
+  useMemo(() => {
+    const ids = new Set(items.map((i) => i.id));
+    if (known.current) {
+      const now = performance.now();
+      let k = 0;
+      for (const it of items) if (!known.current.has(it.id) && !appearAt.has(it.id)) appearAt.set(it.id, now + Math.min(1400, k++ * 110));
+    }
+    known.current = ids;
+  }, [items]);
+  useEffect(() => invalidate(), [items, invalidate]);
   const night = useSalon((s) => s.project.night);
   const selectedId = useSalon((s) => s.selectedId);
+  const presenting = usePresent((s) => s.on);
   const issues = useMemo(() => checks(items, shop), [items, shop]);
   const { camera, size } = useThree();
   // 테스트용: 물건의 화면 좌표
@@ -518,21 +582,22 @@ function Items() {
   return (
     <>
       {items.map((it) => (
-        <ItemNode key={it.id} it={it} shop={shop} night={night} selected={it.id === selectedId} warn={issues.has(it.id)} />
+        <ItemNode key={it.id} it={it} shop={shop} night={night} selected={it.id === selectedId} warn={!presenting && issues.has(it.id)} />
       ))}
     </>
   );
 }
 
 export function SalonScene() {
-  const shop = useSalon((s) => s.project.shop);
+  const { shop, items } = useView();
+  const walk = useSalon((s) => s.camera.preset === 'walk');
   const night = useSalon((s) => s.project.night);
   const init = useMemo(() => cameraPose('overview', useSalon.getState().project.shop, isMobile() ? 0.55 : 1.4), []);
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       frameloop="demand"
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
       camera={{ position: init.pos, fov: 42, near: 0.05, far: 200 }}
       style={{ touchAction: 'none' }}
@@ -555,11 +620,13 @@ export function SalonScene() {
       <Ceiling shop={shop} />
       <Facade shop={shop} night={night} />
       <Street shop={shop} night={night} />
-      <Items />
+      <Items items={items} shop={shop} />
       <Cutaway shop={shop} />
-      <OrbitControls makeDefault target={init.target} maxPolarAngle={Math.PI / 2.02} minDistance={0.8} maxDistance={40} enableDamping={false} />
+      <OrbitControls makeDefault enabled={!walk} target={init.target} maxPolarAngle={Math.PI / 2.02} minDistance={0.8} maxDistance={40} enableDamping={false} />
       <CameraRig />
+      <Flyer />
       <TourRig />
+      {walk && <WalkControls shop={shop} />}
     </Canvas>
   );
 }

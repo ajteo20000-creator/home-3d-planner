@@ -79,4 +79,6 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 발표 모드(`present.ts`): `tourSteps()` 7단계(평범한 매장 → 패키지 5개 하나씩 → 완성). 카메라 도착 1.45초 뒤 `reveal` → 그 패키지 세팅. 저장된 매장은 안 바뀜(`presentView`).
 - 걸어보기(`walk.tsx`, 카메라 프리셋 'walk'): 눈높이 1.6m, 드래그 = 둘러보기, 더블클릭/더블탭 = 그 자리로, 방향키·WASD, 휠 = 화각. 도구(액자·시트지·LED·네온·내 사진) 고르고 벽 클릭 → `wallHit()`로 그 벽 그 높이에 붙임. 걸어보기 중 바닥 물건은 끌지 않음.
 - 브랜드 톤(`mood.ts`, 사용자 요청 2026-12-10): 기본 '찰랑 톤'(더찰랑 thecharlang.kr 캡처 참고: **아이보리 위주** #f4ecdf·샌드 #d9c4a0·골드 #a8895c, 글자·버튼 딥 포레스트 #1b3a2f, 네온 앰버) / 'Rray 레드'. 사용자 지시: 녹색은 적게, 간판 띠·간판은 보통 건물처럼 **검정**. **가구·벽·바닥은 안 바꿈** — 브랜드 레드 자리만(UI CSS 변수 `:root[data-tone]`·`--pkg-on`·`--hi`, 물건은 `moodItem` remap+`kinds`(존 바닥·돌출 간판 아이보리, 카운터 띠 골드), 간판 띠 `moodShop`, 기본 그래픽은 `setGraphicsTone`이 다시 그림 — 데미지닥터 벽 그래픽은 찰랑 전용 `paintDamageCharlang`). 로고·제품 사진은 그대로. `Project.mood`, 헤더 `mood-toggle`, 매장 탭 `mood-*`.
+- 존 배치 규칙: 존 바닥(zone)은 `rot: 180` → 글씨 띠가 입구 쪽. 그 앞 30%는 비우고 물건은 안쪽에. 벽 그래픽 앞에는 진열장·큐브를 두지 않는다(데미지닥터 진열장은 존 바깥 옆).
+- 제품 사진(드라이브 '제품' 폴더): `product-shining-cc.jpg`(런칭 큐브·샴푸 LED), `banner-bb-professional.jpg`(볼류마이징 오일·케라픽스 미스트 누끼로 만든 X배너, 문구는 임시).
 - 성능: 장식 조명(pointLight·spot)은 밤에만, 레일은 스팟 1개, dpr 최대 1.5, ItemNode memo.

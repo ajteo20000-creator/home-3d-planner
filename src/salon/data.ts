@@ -197,17 +197,20 @@ const baseShop = (w: number, d: number, h: number): Shop => ({
   fascia: '#2a2b2d',
 });
 
-/** 데미지닥터 존 세트: 오른쪽 벽 중간에 바닥 표시 + 벽 그래픽 + 네온 + 큐브 LED + 진열장 + 레일 조명 */
+/** 데미지닥터 존 세트: 오른쪽 벽에 바닥 표시 + 벽 그래픽 + 네온 + 큐브 LED + 진열장 + 레일 조명
+ *  바닥 글씨 띠는 입구 쪽(rot 180) → 그 앞은 비워 둔다. 진열장은 벽 그래픽을 가리지 않게 존 바깥 옆에. */
 export function damageDoctorZone(shop: Shop, cz = shop.d * 0.45): Item[] {
   const W = shop.w;
-  const zw = 2.2, zd = 2.2;
+  const zw = Math.min(2.4, W * 0.3), zd = Math.min(3.0, shop.d * 0.3);
+  const gw = Math.min(2.1, zd - 0.9); // 벽 그래픽 폭
+  const gz = cz + zd / 2 - 0.25 - gw / 2; // 그래픽은 존 안쪽(+z)으로 붙인다
   return [
-    makeItem('zone', { name: '데미지닥터 존', x: W - zw / 2, z: cz, size: { w: zw, d: zd, h: 0.01 } }),
-    makeItem('sheet', { name: '존 벽 그래픽', x: W - 0.005, z: cz, rot: 270, y: 0.15, size: { w: 2.1, d: 0.01, h: 1.85 } }),
-    makeItem('neon', { name: '존 네온', x: W - 0.02, z: cz, rot: 270, y: Math.min(shop.h - 0.4, 2.15) }),
-    makeItem('display', { name: '존 진열장', x: W - 0.175, z: cz + 0.62, rot: 270, color: '#1d1e20' }),
-    makeItem('cube', { name: '큐브 LED', x: W - 1.35, z: cz - 0.4, image: brandOr('product-damage-doctor.jpg', 'preset:damageDoctor') }),
-    makeItem('rail', { name: '존 레일 조명', x: W - 1.0, z: cz, rot: 90, size: { w: 1.8, d: 0.06, h: 0.12 } }),
+    makeItem('zone', { name: '데미지닥터 존', x: W - zw / 2, z: cz, rot: 180, size: { w: zw, d: zd, h: 0.01 } }),
+    makeItem('sheet', { name: '존 벽 그래픽', x: W - 0.005, z: gz, rot: 270, y: 0.15, size: { w: gw, d: 0.01, h: Math.min(1.85, gw * 0.9) } }),
+    makeItem('neon', { name: '존 네온', x: W - 0.02, z: gz, rot: 270, y: Math.min(shop.h - 0.4, 2.15) }),
+    makeItem('display', { name: '존 진열장', x: W - 0.175, z: cz + zd / 2 + 0.5, rot: 270, color: '#1d1e20' }),
+    makeItem('cube', { name: '큐브 LED', x: W - zw + 0.45, z: cz + zd / 2 - 0.4, image: brandOr('product-damage-doctor.jpg', 'preset:damageDoctor') }),
+    makeItem('rail', { name: '존 레일 조명', x: W - 1.0, z: gz, rot: 90, size: { w: Math.min(1.8, gw), d: 0.06, h: 0.12 } }),
   ];
 }
 
@@ -224,7 +227,7 @@ export function healingSpaZone(shop: Shop, rw = Math.min(4.6, shop.w * 0.52), rd
   const warm = '#ffd8a8';
   const bedX = [rw * 0.24, rw * 0.58];
   return [
-    makeItem('zone', { name: '헤드스파 바닥', x: rw / 2, z: D - rd / 2, size: { w: rw - 0.1, d: rd - 0.1, h: 0.01 }, color: '#CFCBBF', textColor: '#7a5b3c', text: 'HEALING HEAD SPA' }),
+    makeItem('zone', { name: '헤드스파 바닥', x: rw / 2, z: D - rd / 2, rot: 180, size: { w: rw - 0.1, d: rd - 0.1, h: 0.01 }, color: '#CFCBBF', textColor: '#7a5b3c', text: 'HEALING HEAD SPA' }),
     makeItem('partition', { name: '헤드스파 파티션 (포스터)', x: a1 / 2, z: D - rd, rot: 180, size: { w: a1, d: 0.08, h: 2.2 }, image: HEALING() }),
     makeItem('partition', { name: '헤드스파 파티션 (로고)', x: a1 + door + (a2 - 0.06) / 2, z: D - rd, rot: 180, size: { w: a2 - 0.06, d: 0.08, h: 2.2 }, text: 'Healing Head Spa', logo: LOGO() }),
     makeItem('partition', { name: '헤드스파 옆 파티션', x: rw, z: D - rd / 2 + 0.02, rot: 90, size: { w: rd - 0.04, d: 0.08, h: 2.2 } }),

@@ -45,16 +45,20 @@ export const PACKAGES: PackageDef[] = [
   {
     id: 'launch',
     name: '신제품 런칭 존',
-    desc: '신제품 진열 + BACKBONE 시술 홍보 · 큐브 LED · X배너 · 레일',
+    desc: 'Shining CC 큐브 LED · BB 제품·BACKBONE X배너 · 진열장 · 레일',
     items: (s) => {
-      const cx = s.w / 2 - 0.1, cz = s.d * 0.375, zs = Math.min(2.4, s.w * 0.3);
+      // 바닥 글씨 띠는 입구 쪽(rot 180) → 앞 30%는 비우고 물건은 안쪽에
+      const cx = s.w / 2 - 0.1, cz = s.d * 0.375, zs = Math.min(3.0, s.w * 0.34);
+      const back = cz + zs * 0.18;
+      const cc = brandOr('product-shining-cc.jpg', 'preset:newProduct');
       return [
-        makeItem('zone', { name: '신제품 런칭 존', x: cx, z: cz, size: { w: zs, d: zs, h: 0.01 }, text: 'NEW LAUNCH · Rray' }),
-        makeItem('cube', { name: '런칭 큐브 LED', x: cx, z: cz - 0.2, image: BACKBONE() }),
-        makeItem('xbanner', { name: '런칭 X배너', x: cx - zs / 3, z: cz + zs * 0.33, rot: 180, image: BACKBONE() }),
-        makeItem('display', { name: '런칭 진열장', x: cx + zs / 3, z: cz + zs * 0.4, rot: 180, color: '#ffffff' }),
-        makeItem('rail', { name: '런칭 레일 조명', x: cx, z: cz, size: { w: Math.min(2.0, zs), d: 0.06, h: 0.12 } }),
-        makeItem('ledPanel', { name: '샴푸 LED 전광판', x: s.w * 0.78, z: s.d - 0.03, rot: 180, y: 1.55, image: brandOr('product-damage-doctor.jpg', 'preset:promo') }),
+        makeItem('zone', { name: '신제품 런칭 존', x: cx, z: cz, rot: 180, size: { w: zs, d: zs, h: 0.01 }, text: 'NEW LAUNCH · Rray' }),
+        makeItem('cube', { name: '런칭 큐브 LED (Shining CC)', x: cx, z: back - 0.1, image: cc }),
+        makeItem('xbanner', { name: '런칭 X배너 BACKBONE', x: cx - zs * 0.32, z: back, rot: 180, image: BACKBONE() }),
+        makeItem('xbanner', { name: '런칭 X배너 BB 제품', x: cx + zs * 0.32, z: back, rot: 180, image: brandOr('banner-bb-professional.jpg', 'preset:newProduct') }),
+        makeItem('display', { name: '런칭 진열장', x: cx, z: cz + zs / 2 - 0.3, rot: 180, color: '#ffffff' }),
+        makeItem('rail', { name: '런칭 레일 조명', x: cx, z: back, size: { w: Math.min(2.0, zs), d: 0.06, h: 0.12 } }),
+        makeItem('ledPanel', { name: '샴푸 LED 전광판 (Shining CC)', x: s.w * 0.78, z: s.d - 0.03, rot: 180, y: 1.55, image: brandOr('product-shining-cc.jpg', 'preset:promo') }),
       ];
     },
   },
@@ -124,7 +128,7 @@ export function tourSteps(shop: Shop): Spot[] {
     { title: '지금 매장', caption: '평범한 미용실입니다. 여기에 Rray를 하나씩 입혀 볼게요', view: 'overview' },
     { pkg: 'facade', title: '외관 · 간판', caption: '로고 간판 · 돌출 간판 · 유리 시트지 — 지나가는 고객에게 첫인상부터 Rray를', view: 'front' },
     { pkg: 'counter', title: '입구 · 카운터', caption: '로고월과 카운터 로고 — 들어서는 순간 브랜드 경험이 시작됩니다', pos: [W * 0.3, 1.65, Math.min(0.9, D * 0.1)], target: [W - 0.2, 1.3, cz] },
-    { pkg: 'launch', title: '신제품 런칭 존', caption: '큐브 LED · X배너 · 진열장으로 신제품과 BACKBONE 시술을 한눈에 보여 드립니다', pos: [W * 0.21, 1.75, D * 0.133], target: [W / 2 + 0.2, 1.0, D * 0.4] },
+    { pkg: 'launch', title: '신제품 런칭 존', caption: 'Shining CC 큐브 LED · BB 제품 X배너 · 진열장으로 신제품과 BACKBONE 시술을 한눈에 보여 드립니다', pos: [W * 0.21, 1.75, D * 0.133], target: [W / 2 + 0.2, 1.0, D * 0.4] },
     { pkg: 'damage', title: '데미지닥터 존', caption: '벽 그래픽 · 네온 · 레일 조명 — 손상모 케어 상담이 자연스럽게', pos: [W * 0.67, 1.7, D * 0.31], target: [W - 0.3, 1.25, D * 0.575] },
     { pkg: 'spa', title: 'Healing Head Spa', caption: '파티션으로 나눈 조용한 헤드스파 공간 · 따뜻한 조명과 Rray 연구소 감성', pos: [rw * 0.78, H + 0.9, Math.max(0.6, D - 6.6)], target: [rw * 0.5, 0.7, D - 1.8] },
     { title: 'Rray 특화매장 완성', caption: 'Rray가 특화매장 인테리어를 3D로 먼저 보여 드리고 함께 완성합니다', view: 'overview' },

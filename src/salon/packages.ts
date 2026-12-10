@@ -1,5 +1,6 @@
 // Rray 패키지: 버튼 하나로 매장에 브랜딩 묶음을 넣고 빼기 + 발표 모드 단계
 import { BACKBONE, BRAND, damageDoctorZone, healingSpaZone, HEALING, LOGO, makeItem, PLAIN_FASCIA, type Item, type PkgId, type Project, type Shop, type Spot } from './data';
+import { brandOr } from './brand';
 import { place } from './place';
 
 export interface PackageDef {
@@ -53,7 +54,7 @@ export const PACKAGES: PackageDef[] = [
         makeItem('xbanner', { name: '런칭 X배너', x: cx - zs / 3, z: cz + zs * 0.33, rot: 180, image: BACKBONE() }),
         makeItem('display', { name: '런칭 진열장', x: cx + zs / 3, z: cz + zs * 0.4, rot: 180, color: '#ffffff' }),
         makeItem('rail', { name: '런칭 레일 조명', x: cx, z: cz, size: { w: Math.min(2.0, zs), d: 0.06, h: 0.12 } }),
-        makeItem('ledPanel', { name: '샴푸 LED 전광판', x: s.w * 0.78, z: s.d - 0.03, rot: 180, y: 1.55, image: 'preset:promo' }),
+        makeItem('ledPanel', { name: '샴푸 LED 전광판', x: s.w * 0.78, z: s.d - 0.03, rot: 180, y: 1.55, image: brandOr('product-damage-doctor.jpg', 'preset:promo') }),
       ];
     },
   },

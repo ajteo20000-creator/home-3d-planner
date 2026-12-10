@@ -204,7 +204,7 @@ export function damageDoctorZone(shop: Shop, cz = shop.d * 0.45): Item[] {
     makeItem('sheet', { name: '존 벽 그래픽', x: W - 0.005, z: cz, rot: 270, y: 0.15, size: { w: 2.1, d: 0.01, h: 1.85 } }),
     makeItem('neon', { name: '존 네온', x: W - 0.02, z: cz, rot: 270, y: Math.min(shop.h - 0.4, 2.15) }),
     makeItem('display', { name: '존 진열장', x: W - 0.175, z: cz + 0.62, rot: 270, color: '#1d1e20' }),
-    makeItem('cube', { name: '큐브 LED', x: W - 1.35, z: cz - 0.4, image: 'preset:damageDoctor' }),
+    makeItem('cube', { name: '큐브 LED', x: W - 1.35, z: cz - 0.4, image: brandOr('product-damage-doctor.jpg', 'preset:damageDoctor') }),
     makeItem('rail', { name: '존 레일 조명', x: W - 1.0, z: cz, rot: 90, size: { w: 1.8, d: 0.06, h: 0.12 } }),
   ];
 }
@@ -229,7 +229,14 @@ export function healingSpaZone(shop: Shop, rw = Math.min(4.6, shop.w * 0.52), rd
     ...bedX.map((x, i) => makeItem('spaBed', { name: `헤드스파 베드 ${i + 1}`, x, z: D - 1.06, rot: 180 })),
     makeItem('trolley', { name: '스파 왜건', x: Math.min(rw - 0.45, bedX[1] + 0.75), z: D - 0.4, color: '#c9a77f' }),
     ...bedX.map((x, i) => makeItem('pendant', { name: `스파 조명 ${i + 1}`, x, z: D - 1.7, lightColor: warm, color: '#c9a77f' })),
-    makeItem('sheet', { name: '헤드스파 벽 포스터', x: (bedX[0] + bedX[1]) / 2, z: D - 0.005, rot: 180, y: 0.95, size: { w: 1.0, d: 0.01, h: 1.4 }, image: HEALING() }),
+    (() => {
+      // 벽 빌보드(가로로 긴 헤드스파 광고) — 없으면 세로 포스터
+      const bb = brandOr('billboard-healing-head-spa.jpg', undefined);
+      const w = Math.min(2.4, rw - 0.5);
+      return bb
+        ? makeItem('sheet', { name: '헤드스파 빌보드', x: (bedX[0] + bedX[1]) / 2, z: D - 0.005, rot: 180, y: 1.2, size: { w, d: 0.01, h: Math.round((w / 3.33) * 100) / 100 }, image: bb })
+        : makeItem('sheet', { name: '헤드스파 벽 포스터', x: (bedX[0] + bedX[1]) / 2, z: D - 0.005, rot: 180, y: 0.95, size: { w: 1.0, d: 0.01, h: 1.4 }, image: HEALING() });
+    })(),
     makeItem('neon', { name: '헤드스파 네온', x: 0.02, z: D - rd / 2, rot: 90, y: Math.min(shop.h - 0.5, 2.0), size: { w: 1.4, d: 0.04, h: 0.36 }, text: 'Healing Head Spa', textColor: '#ffcf8a', font: 'script' }),
   ];
 }

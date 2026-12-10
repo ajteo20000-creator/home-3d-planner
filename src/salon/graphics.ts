@@ -166,7 +166,7 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
       fitText(g, 'Rray 연구소', w / 2, h * 0.92, w * 0.6, 34, 800);
     },
   },
-  // BACKBONE: 연한 블루그레이 + 큰 헤드라인 + 빨강 제품명
+  // BACKBONE(시술 기법): 연한 블루그레이 + 큰 헤드라인 + 빨강 시술명
   backbone: {
     w: 800,
     h: 1100,

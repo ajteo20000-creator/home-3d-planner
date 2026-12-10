@@ -152,7 +152,7 @@ export const IMAGE_PRESETS: { id: string; name: string }[] = [
   { id: 'newProduct', name: '신제품' },
   { id: 'promo', name: '프로모션' },
   { id: 'healingSpa', name: '힐링헤드스파' },
-  { id: 'backbone', name: 'BACKBONE' },
+  { id: 'backbone', name: 'BACKBONE 시술' },
   { id: 'landscape', name: '자연 풍경' },
 ];
 

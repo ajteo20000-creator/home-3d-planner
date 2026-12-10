@@ -3,6 +3,7 @@ import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 
 import { useStore } from 'zustand';
 import { useIsMobile } from '../ui/useIsMobile';
 import { SalonScene } from './Scene';
+import { moodOf } from './mood';
 import { redo, undo, useSalon, type CameraPreset, type Panel } from './store';
 import { CatalogPanel, Inspector, ShopPanel } from './ui';
 import type { Kind } from './data';
@@ -100,6 +101,8 @@ function TopBar({ mobile }: { mobile: boolean }) {
   const name = useSalon((s) => s.project.name);
   const night = useSalon((s) => s.project.night);
   const setNight = useSalon((s) => s.setNight);
+  const mood = moodOf(useSalon((s) => s.project.mood));
+  const setMood = useSalon((s) => s.setMood);
   const saveError = useSalon((s) => s.saveError);
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-3">
@@ -133,6 +136,10 @@ function TopBar({ mobile }: { mobile: boolean }) {
       </button>
       {!mobile && (
         <>
+          <button className="btn" onClick={() => setMood(mood.id === 'charlang' ? 'clean' : 'charlang')} title="색감 테마 바꾸기" data-testid="mood-toggle">
+            <span className="inline-flex overflow-hidden rounded-sm">{mood.swatch.map((c) => <span key={c} className="h-3.5 w-1.5" style={{ background: c }} />)}</span>
+            {mood.name}
+          </button>
           <button className={`btn ${night ? 'btn-accent' : ''}`} onClick={() => setNight(!night)} data-testid="night-toggle">
             {night ? '🌙 밤' : '☀ 낮'}
           </button>

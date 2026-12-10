@@ -78,4 +78,5 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 새로 생긴 물건은 튀어나오는 효과(`appearAt`, Items가 새 id 감지). 새 종류 spaBed·partition·logoWall, 글자체 `font: 'script'`.
 - 발표 모드(`present.ts`): `tourSteps()` 7단계(평범한 매장 → 패키지 5개 하나씩 → 완성). 카메라 도착 1.45초 뒤 `reveal` → 그 패키지 세팅. 저장된 매장은 안 바뀜(`presentView`).
 - 걸어보기(`walk.tsx`, 카메라 프리셋 'walk'): 눈높이 1.6m, 드래그 = 둘러보기, 더블클릭/더블탭 = 그 자리로, 방향키·WASD, 휠 = 화각. 도구(액자·시트지·LED·네온·내 사진) 고르고 벽 클릭 → `wallHit()`로 그 벽 그 높이에 붙임. 걸어보기 중 바닥 물건은 끌지 않음.
+- 색감 테마(`mood.ts`): 기본 '찰랑 톤'(더찰랑 홈페이지 thecharlang.kr 색: 크림 #f6f1e7 · 딥 포레스트 #1f3529 · 세이지 · 테라코타 · 오크 바닥) / '화이트 톤'. `Project.mood`. 저장색은 그대로, 템플릿 기본색만 화면에서 바꿈(`moodShop`·`moodItem`의 remap 표). 헤더 `mood-toggle`, 매장 탭 `mood-*`.
 - 성능: 장식 조명(pointLight·spot)은 밤에만, 레일은 스팟 1개, dpr 최대 1.5, ItemNode memo.

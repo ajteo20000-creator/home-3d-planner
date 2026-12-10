@@ -1,3 +1,4 @@
+import type { MoodId } from './mood';
 // 미용실 시안 상태 (zustand + zundo 되돌리기, localStorage 자동저장)
 import { create } from 'zustand';
 import { temporal } from 'zundo';
@@ -42,6 +43,7 @@ interface State {
   applyTemplate: (id: TemplateId) => void;
   setShop: (patch: Partial<Shop>) => void;
   setNight: (night: boolean) => void;
+  setMood: (mood: MoodId) => void;
   add: (kind: Kind, at?: { x: number; z: number }) => string;
   addItem: (it: Item) => void;
   togglePkg: (id: PkgId, fly?: boolean) => void;
@@ -77,6 +79,7 @@ export const useSalon = create<State>()(
           return { project: { ...s.project, shop, items: settleAll(s.project.items, shop) } };
         }),
       setNight: (night) => set((s) => ({ project: { ...s.project, night } })),
+      setMood: (mood) => set((s) => ({ project: { ...s.project, mood } })),
       add: (kind, at) => {
         const s = get();
         const shop = s.project.shop;

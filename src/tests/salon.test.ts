@@ -157,3 +157,21 @@ describe('런칭쇼 템플릿 + Rray 패키지', () => {
     }
   });
 });
+
+describe('색감 테마', () => {
+  it('찰랑 톤은 템플릿 기본색만 바꾸고, 사용자가 고른 색과 저장값은 그대로 둔다', async () => {
+    const { MOODS, moodShop, moodItem } = await import('../salon/mood');
+    const { template } = await import('../salon/data');
+    const t = template('launch');
+    const s = moodShop(t.shop, MOODS.charlang);
+    expect(s.walls).not.toBe(t.shop.walls);
+    expect(s.floor).toBe('whiteOak');
+    expect(s.accent?.color).toBe('#3d5a49');
+    expect(t.shop.walls).toBe('#f3f1ed'); // 원본은 안 바뀜
+    const custom = { ...t.items[0], color: '#123456' };
+    expect(moodItem(custom, MOODS.charlang).color).toBe('#123456');
+    // 같은 물건은 같은 객체(화면 메모 유지)
+    expect(moodItem(t.items[0], MOODS.charlang)).toBe(moodItem(t.items[0], MOODS.charlang));
+    expect(moodShop(t.shop, MOODS.clean)).toBe(t.shop);
+  });
+});

@@ -8,6 +8,7 @@ import { imageAspect, readImage, readLogo } from './images';
 import { checks, wallOf } from './place';
 import { hasPkg, PACKAGES } from './packages';
 import { useSalon } from './store';
+import { MOODS, moodOf, type MoodId } from './mood';
 
 const cm = (m: number) => Math.round(m * 100);
 
@@ -504,6 +505,9 @@ export function ShopPanel() {
           <CmInput label="문 폭" value={shop.doorW} min={70} max={250} onCommit={(doorW) => setShop({ doorW })} />
         </div>
       </Section>
+      <Section title="색감 테마">
+        <MoodPicker />
+      </Section>
       <Section title="바닥">
         <div className="grid grid-cols-5 gap-1.5">
           {(Object.keys(FLOOR_FINISHES) as FloorFinishId[]).map((id) => (
@@ -543,6 +547,31 @@ export function ShopPanel() {
           </button>
         </div>
       </Section>
+    </div>
+  );
+}
+
+/** 색감 테마 고르기 (저장된 색은 그대로, 화면 분위기만) */
+export function MoodPicker({ compact = false }: { compact?: boolean }) {
+  const mood = moodOf(useSalon((s) => s.project.mood));
+  const setMood = useSalon((s) => s.setMood);
+  return (
+    <div className={`grid grid-cols-2 gap-1.5 ${compact ? '' : 'pb-1'}`} data-testid="mood-picker">
+      {(Object.keys(MOODS) as MoodId[]).map((id) => (
+        <button
+          key={id}
+          onClick={() => setMood(id)}
+          className={`flex items-center gap-2 rounded-xl border p-2 text-left text-[12px] font-semibold ${mood.id === id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)]'}`}
+          data-testid={`mood-${id}`}
+        >
+          <span className="flex overflow-hidden rounded-md border border-black/10">
+            {MOODS[id].swatch.map((c) => (
+              <span key={c} className="h-6 w-3" style={{ background: c }} />
+            ))}
+          </span>
+          {MOODS[id].name}
+        </button>
+      ))}
     </div>
   );
 }

@@ -13,11 +13,10 @@ import { presentView, tourSteps } from './packages';
 import { appearAt, useFly, usePresent } from './present';
 import { WalkControls } from './walk';
 import { moodItem, moodOf, moodShop } from './mood';
-
-const useMood = () => moodOf(useSalon((s) => s.project.mood));
+import { setGraphicsTone } from './graphics';
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
-const ACCENT = '#E8002D';
+let ACCENT = '#E8002D';
 const WARN = '#f59e0b';
 
 // ── 컷어웨이: 카메라 쪽 벽(과 그 벽에 붙은 물건)을 숨긴다 ──
@@ -87,7 +86,6 @@ function WallBox({ wall, pos, size, color }: { wall: Wall; pos: [number, number,
 }
 
 function Walls({ shop }: { shop: Shop }) {
-  const mood = useMood();
   const { w: W, d: D, h: H } = shop;
   const col = (wall: Wall) => (shop.accent?.wall === wall ? shop.accent.color : shop.walls);
   return (
@@ -97,7 +95,7 @@ function Walls({ shop }: { shop: Shop }) {
       <WallBox wall="back" pos={[W / 2, H / 2, D + T / 2]} size={[W + 2 * T, H, T]} color={col('back')} />
       {/* 걸레받이 */}
       {(['left', 'right', 'back'] as Wall[]).map((w) => (
-        <WallBox key={w} wall={w} color={mood.baseboard} pos={w === 'back' ? [W / 2, 0.04, D - 0.005] : [w === 'left' ? 0.005 : W - 0.005, 0.04, D / 2]} size={w === 'back' ? [W, 0.08, 0.01] : [0.01, 0.08, D]} />
+        <WallBox key={w} wall={w} color="#d9d6d0" pos={w === 'back' ? [W / 2, 0.04, D - 0.005] : [w === 'left' ? 0.005 : W - 0.005, 0.04, D / 2]} size={w === 'back' ? [W, 0.08, 0.01] : [0.01, 0.08, D]} />
       ))}
     </>
   );
@@ -132,7 +130,7 @@ function Facade({ shop, night }: { shop: Shop; night: boolean }) {
   const gt = glassTop(shop);
   const top = H + FASCIA_EXTRA;
   const d0 = shop.doorX - shop.doorW / 2, d1 = shop.doorX + shop.doorW / 2;
-  const frame = useMood().frame;
+  const frame = '#2a2b2d';
   const mullions = useMemo(() => {
     const xs = [0, d0, d1, W];
     // 큰 유리면은 1.5m 안쪽으로 나눈다
@@ -208,14 +206,13 @@ function Facade({ shop, night }: { shop: Shop; night: boolean }) {
 function Street({ shop, night }: { shop: Shop; night: boolean }) {
   const { w: W, h: H } = shop;
   const top = H + FASCIA_EXTRA;
-  const st = useMood().street;
   const leftRef = useCut('left');
   const rightRef = useCut('right');
   const paver = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d')!;
-    g.fillStyle = st.paver;
+    g.fillStyle = '#b9b6b0';
     g.fillRect(0, 0, 128, 128);
     g.strokeStyle = 'rgba(255,255,255,0.35)';
     g.lineWidth = 2;
@@ -232,7 +229,7 @@ function Street({ shop, night }: { shop: Shop; night: boolean }) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.repeat.set((W + 16) / 1.2, 3.2 / 1.2);
     return t;
-  }, [W, st.paver]);
+  }, [W]);
   return (
     <group>
       {/* 보도 */}
@@ -242,7 +239,7 @@ function Street({ shop, night }: { shop: Shop; night: boolean }) {
       </mesh>
       <mesh position={[W / 2, -0.06, -T - 3.25]} receiveShadow>
         <boxGeometry args={[W + 16, 0.12, 0.15]} />
-        <meshStandardMaterial color={st.curb} />
+        <meshStandardMaterial color="#9a9893" />
       </mesh>
       {/* 차도 */}
       <mesh position={[W / 2, -0.12, -T - 7.3]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -256,20 +253,20 @@ function Street({ shop, night }: { shop: Shop; night: boolean }) {
       {/* 바닥 아래·뒤 */}
       <mesh position={[W / 2, -0.02, shop.d / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[W + 16, shop.d + 2]} />
-        <meshStandardMaterial color={st.ground} roughness={1} />
+        <meshStandardMaterial color="#c9c6c0" roughness={1} />
       </mesh>
       {/* 이웃 가게 */}
       <group ref={leftRef}>
-        <Neighbor x0={-T - 3.4} x1={-T} top={top} color={st.neighbors[0]} glass={st.glass} night={night} />
+        <Neighbor x0={-T - 3.4} x1={-T} top={top} color="#d8d2c8" night={night} />
       </group>
       <group ref={rightRef}>
-        <Neighbor x0={W + T} x1={W + T + 3.4} top={top} color={st.neighbors[1]} glass={st.glass} night={night} />
+        <Neighbor x0={W + T} x1={W + T + 3.4} top={top} color="#c9ced2" night={night} />
       </group>
     </group>
   );
 }
 
-function Neighbor({ x0, x1, top, color, glass, night }: { x0: number; x1: number; top: number; color: string; glass: string; night: boolean }) {
+function Neighbor({ x0, x1, top, color, night }: { x0: number; x1: number; top: number; color: string; night: boolean }) {
   const w = x1 - x0, cx = (x0 + x1) / 2;
   return (
     <group>
@@ -279,7 +276,7 @@ function Neighbor({ x0, x1, top, color, glass, night }: { x0: number; x1: number
       </mesh>
       <mesh position={[cx, 1.1, -T - 0.001]}>
         <planeGeometry args={[w - 0.6, 2.0]} />
-        <meshStandardMaterial color={night ? '#1a1c20' : glass} roughness={0.1} metalness={0.4} />
+        <meshStandardMaterial color={night ? '#1a1c20' : '#8fa3ad'} roughness={0.1} metalness={0.4} />
       </mesh>
     </group>
   );
@@ -288,7 +285,6 @@ function Neighbor({ x0, x1, top, color, glass, night }: { x0: number; x1: number
 // ── 조명 ──
 function Lights({ shop, night }: { shop: Shop; night: boolean }) {
   const { w: W, d: D, h: H } = shop;
-  const mood = useMood();
   const sun = useRef<THREE.DirectionalLight>(null);
   const scene = useThree((s) => s.scene);
   useEffect(() => {
@@ -302,13 +298,13 @@ function Lights({ shop, night }: { shop: Shop; night: boolean }) {
   const ceil = [0.28, 0.72].flatMap((fx) => [0.3, 0.72].map((fz) => [W * fx, H - 0.25, D * fz] as const));
   return (
     <>
-      <color attach="background" args={[night ? '#0e1322' : mood.sky]} />
-      <hemisphereLight args={[night ? '#28324d' : mood.hemi[0], night ? '#0b0b0e' : mood.hemi[1], night ? 0.15 : mood.hemi[2]]} />
+      <color attach="background" args={[night ? '#0e1322' : '#e4ebf0']} />
+      <hemisphereLight args={[night ? '#28324d' : '#f4f7fb', night ? '#0b0b0e' : '#c9c1b5', night ? 0.15 : 0.75]} />
       <directionalLight
         ref={sun}
         position={[W / 2 + 4, 9, -7]}
         intensity={night ? 0 : 1.7}
-        color={mood.sun}
+        color="#fff3e2"
         castShadow={!night}
         shadow-mapSize={[size, size]}
         shadow-camera-left={-r}
@@ -319,7 +315,7 @@ function Lights({ shop, night }: { shop: Shop; night: boolean }) {
         shadow-normalBias={0.03}
       />
       {ceil.map((p, i) => (
-        <pointLight key={i} position={p} intensity={night ? 2.0 : 1.4} distance={6} decay={1.6} color={mood.ceilLight} />
+        <pointLight key={i} position={p} intensity={night ? 2.0 : 1.4} distance={6} decay={1.6} color="#fff4e4" />
       ))}
     </>
   );
@@ -601,7 +597,10 @@ function Items({ items, shop }: { items: Item[]; shop: Shop }) {
 
 export function SalonScene() {
   const view = useView();
-  const mood = useMood();
+  const mood = moodOf(useSalon((s) => s.project.mood));
+  // 기본 그래픽·선택 테두리 색을 먼저 맞춘 뒤 그린다
+  setGraphicsTone(mood);
+  ACCENT = mood.accent;
   const shop = useMemo(() => moodShop(view.shop, mood), [view.shop, mood]);
   const items = useMemo(() => view.items.map((it) => moodItem(it, mood)), [view.items, mood]);
   const walk = useSalon((s) => s.camera.preset === 'walk');
@@ -624,10 +623,10 @@ export function SalonScene() {
       }}
     >
       <Lights shop={shop} night={night} />
-      <Environment key={mood.id} resolution={128} frames={1} environmentIntensity={night ? 0.12 : 0.8}>
-        <Lightformer form="rect" intensity={1.1} color={mood.env[0]} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
-        <Lightformer form="rect" intensity={0.7} color={mood.env[1]} position={[0, 2, -10]} scale={[10, 3, 1]} />
-        <Lightformer form="rect" intensity={0.35} color={mood.env[2]} position={[-8, 2, 0]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
+      <Environment resolution={128} frames={1} environmentIntensity={night ? 0.12 : 0.8}>
+        <Lightformer form="rect" intensity={1.1} color="#fff1e0" position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
+        <Lightformer form="rect" intensity={0.7} color="#dfe9f5" position={[0, 2, -10]} scale={[10, 3, 1]} />
+        <Lightformer form="rect" intensity={0.35} color="#ffffff" position={[-8, 2, 0]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
       </Environment>
       <Floor shop={shop} />
       <Walls shop={shop} />

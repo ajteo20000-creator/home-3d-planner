@@ -100,7 +100,7 @@ export function CatalogPanel() {
                 key={p.id}
                 onClick={() => toggle(p.id)}
                 className="w-full rounded-2xl p-3 text-left shadow-sm transition"
-                style={on ? { background: spa ? 'linear-gradient(120deg, #d9c6a8, #b89a72)' : `linear-gradient(120deg, ${BRAND.deep}, ${BRAND.red})`, color: '#fff' } : { background: spa ? 'linear-gradient(120deg, #f4ede2, #e6dccd)' : 'var(--accent-soft)', color: spa ? '#5b4632' : 'var(--text)' }}
+                style={on ? { background: spa ? 'linear-gradient(120deg, #d9c6a8, #b89a72)' : 'linear-gradient(120deg, var(--brand-deep), var(--accent))', color: '#fff' } : { background: spa ? 'linear-gradient(120deg, #f4ede2, #e6dccd)' : 'var(--accent-soft)', color: spa ? '#5b4632' : 'var(--text)' }}
                 data-testid={`cat-pkg-${p.id}`}
               >
                 <div className="flex items-center justify-between text-[15px] font-extrabold tracking-tight" style={spa ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' } : undefined}>
@@ -505,7 +505,7 @@ export function ShopPanel() {
           <CmInput label="문 폭" value={shop.doorW} min={70} max={250} onCommit={(doorW) => setShop({ doorW })} />
         </div>
       </Section>
-      <Section title="색감 테마">
+      <Section title="브랜드 톤 (화면·Rray 세팅 포인트 색)">
         <MoodPicker />
       </Section>
       <Section title="바닥">
@@ -551,7 +551,7 @@ export function ShopPanel() {
   );
 }
 
-/** 색감 테마 고르기 (저장된 색은 그대로, 화면 분위기만) */
+/** 브랜드 톤 고르기 (가구·벽은 그대로, 포인트 색만) */
 export function MoodPicker({ compact = false }: { compact?: boolean }) {
   const mood = moodOf(useSalon((s) => s.project.mood));
   const setMood = useSalon((s) => s.setMood);

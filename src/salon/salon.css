@@ -5,10 +5,21 @@
   --brand-deep: #3d0010;
   --brand-beige: #cfcbbf;
 }
+/* 찰랑 톤: 더찰랑 홈페이지의 딥 포레스트 그린 */
+:root[data-tone='charlang'] {
+  --accent: #2e5b47;
+  --accent-soft: rgba(46, 91, 71, 0.08);
+  --brand-deep: #1f3529;
+  --brand-beige: #e6dcc8;
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --accent: #ff3b5c;
     --accent-soft: rgba(255, 59, 92, 0.12);
+  }
+  :root[data-tone='charlang'] {
+    --accent: #6fbf9a;
+    --accent-soft: rgba(111, 191, 154, 0.14);
   }
   .btn-accent {
     color: #fff;

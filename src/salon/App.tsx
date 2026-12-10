@@ -136,7 +136,7 @@ function TopBar({ mobile }: { mobile: boolean }) {
       </button>
       {!mobile && (
         <>
-          <button className="btn" onClick={() => setMood(mood.id === 'charlang' ? 'clean' : 'charlang')} title="색감 테마 바꾸기" data-testid="mood-toggle">
+          <button className="btn" onClick={() => setMood(mood.id === 'charlang' ? 'rray' : 'charlang')} title="브랜드 톤 바꾸기 (찰랑 톤 ↔ Rray 레드)" data-testid="mood-toggle">
             <span className="inline-flex overflow-hidden rounded-sm">{mood.swatch.map((c) => <span key={c} className="h-3.5 w-1.5" style={{ background: c }} />)}</span>
             {mood.name}
           </button>
@@ -224,7 +224,7 @@ function PresentView() {
       {/* 위: 브랜드 + 단계 + 나가기 */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/45 to-transparent p-4 sm:p-6">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-black" style={{ background: '#E8002D' }}>
+          <span className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-black" style={{ background: 'var(--accent)' }}>
             R
           </span>
           <div>
@@ -236,7 +236,7 @@ function PresentView() {
           {steps.slice(1, -1).map((st, k) => {
             const on = p.shown >= k + 1;
             return (
-              <span key={k} className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-500" style={{ background: on ? '#E8002D' : 'rgba(255,255,255,0.14)', opacity: on ? 1 : 0.75 }}>
+              <span key={k} className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-500" style={{ background: on ? 'var(--accent)' : 'rgba(255,255,255,0.14)', opacity: on ? 1 : 0.75 }}>
                 {on ? '✓ ' : ''}
                 {st.title}
               </span>
@@ -248,7 +248,7 @@ function PresentView() {
         </button>
       </div>
       {step.pkg && (
-        <div key={`${p.i}-${done}`} className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 animate-[salon-pop_0.45s_ease-out] rounded-full px-4 py-1.5 text-[13px] font-bold shadow-lg md:top-24" style={{ background: done ? '#E8002D' : 'rgba(0,0,0,0.55)' }} data-testid="present-badge">
+        <div key={`${p.i}-${done}`} className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 animate-[salon-pop_0.45s_ease-out] rounded-full px-4 py-1.5 text-[13px] font-bold shadow-lg md:top-24" style={{ background: done ? 'var(--accent)' : 'rgba(0,0,0,0.55)' }} data-testid="present-badge">
           {done ? `✦ ${pkgDef(step.pkg).name} 세팅 완료` : `${pkgDef(step.pkg).name} 세팅 중…`}
         </div>
       )}
@@ -256,7 +256,7 @@ function PresentView() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-4 pb-5 pt-16 sm:px-8 sm:pb-7">
         <div className="mx-auto max-w-4xl">
           <div className="flex items-center gap-2 text-[12px] font-bold tracking-[0.14em]" style={{ color: '#ff5a73' }}>
-            <span className="inline-block h-[2px] w-6" style={{ background: '#E8002D' }} />
+            <span className="inline-block h-[2px] w-6" style={{ background: 'var(--accent)' }} />
             {p.i === 0 ? 'BEFORE' : p.i === count - 1 ? 'AFTER' : `STEP ${p.i} / ${count - 2}`}
           </div>
           <h2 className="mt-1 text-[24px] font-extrabold tracking-tight sm:text-[34px]" data-testid="present-title">
@@ -276,7 +276,7 @@ function PresentView() {
                 ↺ 처음부터
               </button>
             )}
-            <button className={`${pill} ${p.auto ? 'bg-[#E8002D]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
+            <button className={`${pill} ${p.auto ? 'bg-[var(--accent)]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
               {p.auto ? '❚❚ 자동 멈춤' : '⟳ 자동 재생'}
             </button>
             <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={() => setNight(!night)}>
@@ -284,7 +284,7 @@ function PresentView() {
             </button>
             <div className="ml-auto hidden gap-1.5 sm:flex">
               {steps.map((sp, k) => (
-                <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? '#E8002D' : 'rgba(255,255,255,0.45)' }} />
+                <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? 'var(--accent)' : 'rgba(255,255,255,0.45)' }} />
               ))}
             </div>
           </div>
@@ -511,6 +511,11 @@ function Mobile() {
 
 export default function App() {
   const mobile = useIsMobile();
+  // 브랜드 톤 → 화면 포인트 색(CSS 변수)
+  const tone = moodOf(useSalon((s) => s.project.mood)).id;
+  useEffect(() => {
+    document.documentElement.dataset.tone = tone;
+  }, [tone]);
   // 키보드: Ctrl+Z / Ctrl+Shift+Z, Delete
   useEffect(() => {
     const on = (e: KeyboardEvent) => {

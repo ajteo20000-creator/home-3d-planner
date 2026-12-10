@@ -158,20 +158,19 @@ describe('런칭쇼 템플릿 + Rray 패키지', () => {
   });
 });
 
-describe('색감 테마', () => {
-  it('찰랑 톤은 템플릿 기본색만 바꾸고, 사용자가 고른 색과 저장값은 그대로 둔다', async () => {
+describe('브랜드 톤', () => {
+  it('찰랑 톤은 브랜드 레드만 바꾸고 가구·벽·사용자 색은 그대로 둔다', async () => {
     const { MOODS, moodShop, moodItem } = await import('../salon/mood');
-    const { template } = await import('../salon/data');
+    const { template, BRAND, makeItem } = await import('../salon/data');
     const t = template('launch');
-    const s = moodShop(t.shop, MOODS.charlang);
-    expect(s.walls).not.toBe(t.shop.walls);
-    expect(s.floor).toBe('whiteOak');
-    expect(s.accent?.color).toBe('#3d5a49');
-    expect(t.shop.walls).toBe('#f3f1ed'); // 원본은 안 바뀜
-    const custom = { ...t.items[0], color: '#123456' };
-    expect(moodItem(custom, MOODS.charlang).color).toBe('#123456');
-    // 같은 물건은 같은 객체(화면 메모 유지)
-    expect(moodItem(t.items[0], MOODS.charlang)).toBe(moodItem(t.items[0], MOODS.charlang));
-    expect(moodShop(t.shop, MOODS.clean)).toBe(t.shop);
+    const sofa = t.items.find((i) => i.kind === 'sofa')!;
+    expect(moodItem(sofa, MOODS.charlang)).toBe(sofa);
+    expect(moodShop(t.shop, MOODS.charlang)).toBe(t.shop); // 간판 띠가 기본 회색이면 그대로
+    const zone = makeItem('zone', { x: 1, z: 1 });
+    expect(zone.color).toBe(BRAND.red);
+    expect(moodItem(zone, MOODS.charlang).color).toBe('#2e5b47');
+    expect(moodItem(zone, MOODS.rray)).toBe(zone);
+    expect(moodShop({ ...t.shop, fascia: BRAND.deep }, MOODS.charlang).fascia).toBe('#1f3529');
+    expect(moodItem({ ...zone, color: '#123456' }, MOODS.charlang).color).toBe('#123456');
   });
 });

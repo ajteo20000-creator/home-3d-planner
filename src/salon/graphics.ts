@@ -1,7 +1,12 @@
 // 캔버스로 만드는 기본 그래픽(업로드 전에 보이는 예시 이미지)과 글자 텍스처
 import * as THREE from 'three';
 import { resolveSrc } from './brand';
-import { BRAND } from './data';
+import { BRAND as RRAY } from './data';
+import { rgbOf, type Mood } from './mood';
+
+/** 기본 그래픽의 포인트 색(브랜드 톤에 따라 바뀜) */
+const BRAND = { ...RRAY };
+let GLOW = '232,0,45';
 
 const FONT = `'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 
@@ -53,8 +58,8 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
       g.fillRect(0, 0, w, h);
       // 은은한 원형 하이라이트
       const rg = g.createRadialGradient(w * 0.75, h * 0.35, 10, w * 0.75, h * 0.35, w * 0.6);
-      rg.addColorStop(0, 'rgba(232,0,45,0.55)');
-      rg.addColorStop(1, 'rgba(232,0,45,0)');
+      rg.addColorStop(0, `rgba(${GLOW},0.55)`);
+      rg.addColorStop(1, `rgba(${GLOW},0)`);
       g.fillStyle = rg;
       g.fillRect(0, 0, w, h);
       g.fillStyle = BRAND.red;
@@ -113,7 +118,7 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
       g.fillStyle = bg;
       g.fillRect(0, 0, w, h);
       for (let i = 0; i < 14; i++) {
-        g.strokeStyle = `rgba(232,0,45,${0.08 + (i % 3) * 0.05})`;
+        g.strokeStyle = `rgba(${GLOW},${0.08 + (i % 3) * 0.05})`;
         g.lineWidth = 3;
         g.beginPath();
         g.arc(w * 0.82, h * 0.5, 60 + i * 34, 0, Math.PI * 2);
@@ -244,6 +249,23 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
 };
 
 const presetCache = new Map<string, THREE.CanvasTexture>();
+const painted: { t: THREE.CanvasTexture; g: CanvasRenderingContext2D; p: (typeof PRESETS)[string] }[] = [];
+let toneId = 'rray';
+
+/** 브랜드 톤 바꾸기: 이미 만든 기본 그래픽도 새 색으로 다시 그린다 */
+export function setGraphicsTone(m: Mood) {
+  if (m.id === toneId) return;
+  toneId = m.id;
+  Object.assign(BRAND, { red: m.accent, deep: m.deep, beige: m.beige });
+  GLOW = rgbOf(m.accent);
+  presetUrlCache.clear();
+  for (const { t, g, p } of painted) {
+    g.clearRect(0, 0, p.w, p.h);
+    p.paint(g, p.w, p.h);
+    t.needsUpdate = true;
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('salon:texture'));
+}
 const presetUrlCache = new Map<string, string>();
 
 export function presetTexture(id: string): THREE.CanvasTexture {
@@ -256,6 +278,7 @@ export function presetTexture(id: string): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   presetCache.set(id, t);
+  painted.push({ t, g, p });
   // 폰트가 늦게 도착하면 다시 그린다
   void ensureFont('DAMAGE DOCTOR 손상모 집중 케어 존 신제품 프로모션 지금 매장에서 체험하세요 데미지닥터 시술 체험 이벤트 진단 홈케어 키트').then(() => {
     g.clearRect(0, 0, p.w, p.h);

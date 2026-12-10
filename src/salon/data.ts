@@ -85,7 +85,7 @@ export interface Project {
   shop: Shop;
   items: Item[];
   night: boolean;
-  /** 색감 테마(없으면 찰랑 톤) */
+  /** 브랜드 톤(Rray 레드 대신 쓸 색. 없으면 찰랑 톤) */
   mood?: import('./mood').MoodId;
 }
 
@@ -306,8 +306,7 @@ export function template(id: TemplateId): { shop: Shop; items: Item[] } {
 /** Rray 런칭쇼 특화매장: 처음엔 평범한 미용실 → 패키지 버튼으로 외관·카운터·신제품·데미지닥터·헤드스파를 입힌다 */
 function launchTemplate(): { shop: Shop; items: Item[] } {
   const W = 9.0, D = 12.0;
-  // 샴푸 쪽 안쪽 벽 = 포인트 벽(화이트 톤에선 옅은 베이지, 찰랑 톤에선 포레스트 그린)
-  const shop: Shop = { ...baseShop(W, D, 3.0), doorX: W - 1.1, doorW: 1.2, floor: 'lightTile', walls: '#f3f1ed', fascia: PLAIN_FASCIA, accent: { wall: 'back', color: '#e9e3da' } };
+  const shop = { ...baseShop(W, D, 3.0), doorX: W - 1.1, doorW: 1.2, floor: 'lightTile' as FloorFinishId, walls: '#f3f1ed', fascia: PLAIN_FASCIA };
   const items: Item[] = [
     // 대기
     makeItem('sofa', { x: 4.4, z: 0.55 }),

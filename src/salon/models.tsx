@@ -157,7 +157,7 @@ function Counter({ it, w, d, h }: P) {
   const img = useCoverTexture(it.image, w / fh);
   const logo = useImageTexture(it.logo);
   const la = logo?.image && (logo.image as HTMLImageElement).width ? (logo.image as HTMLImageElement).width / (logo.image as HTMLImageElement).height : 2;
-  const lw = Math.min(w * 0.6, fh * 0.45 * la);
+  const lw = Math.min(w * 0.3, fh * 0.225 * la); // 로고는 은은하게(앞면의 절반 크기)
   return (
     <group>
       <B w={w} d={d} y0={0.04} y1={h - 0.03} color={it.color} r={0.45} />
@@ -520,7 +520,7 @@ function Partition({ it, w, d, h }: P) {
   const img = useCoverTexture(it.image, (w - 0.04) / (h - 0.04));
   const showText = !img && (!!it.text || !!it.logo);
   const txt = useMemo(
-    () => (showText ? textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#7a5b3c', aspect: (w - 0.04) / (h * 0.42), logo: it.logo, font: it.font }) : null),
+    () => (showText ? textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#7a5b3c', aspect: (w - 0.04) / (h * 0.42), logo: it.logo, font: it.font, logoScale: 0.5 }) : null),
     [showText, it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font],
   );
   return (
@@ -547,7 +547,7 @@ function Partition({ it, w, d, h }: P) {
 function LogoWall({ it, w, d, h, night }: P) {
   const img = useCoverTexture(it.image, w / h);
   const txt = useMemo(
-    () => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#1d1e20', aspect: w / h, logo: it.logo, font: it.font }),
+    () => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#1d1e20', aspect: w / h, logo: it.logo, font: it.font, logoScale: 0.5 }),
     [it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font],
   );
   const on = it.on !== false;

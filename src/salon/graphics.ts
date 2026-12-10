@@ -296,6 +296,7 @@ export interface TextSpec {
   fg: string;
   aspect: number; // 가로/세로
   logo?: string; // 간판 로고 dataURL
+  logoScale?: number; // 로고+글자 묶음 크기(1 = 꽉 차게, 실내 로고월·파티션은 작게)
   font?: 'sans' | 'script';
 }
 
@@ -369,7 +370,8 @@ function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: Te
       // 정사각에 가까운 면(돌출 간판): 로고 위, 글자 아래
       const text = s.text.trim();
       const lh0 = logo.height, lw0 = logo.width;
-      const boxH = h * (text ? 0.5 : 0.72), boxW = w * 0.8;
+      const sc = s.logoScale ?? 1;
+      const boxH = h * (text ? 0.5 : 0.72) * sc, boxW = w * 0.8 * sc;
       const k = Math.min(boxW / lw0, boxH / lh0);
       const lw = lw0 * k, lh = lh0 * k;
       const ly = text ? h * 0.1 + (boxH - lh) / 2 : (h - lh) / 2;
@@ -378,12 +380,13 @@ function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: Te
     } else if (logo) {
       // [로고] | 매장명  (보내 주신 포스터처럼)
       const lw0 = logo.width, lh0 = logo.height;
-      const lh = h * 0.62, lw = Math.min(w * 0.34, (lw0 / lh0) * lh);
+      const sc = s.logoScale ?? 1;
+      const lh = h * 0.62 * sc, lw = Math.min(w * 0.34, (lw0 / lh0) * lh);
       const lhh = lw * (lh0 / lw0);
       const text = s.text.trim();
       const pad = h * 0.18;
       g.font = `${styleWord}700 ${h * 0.42}px ${family}`;
-      let size = h * (s.sub ? 0.36 : 0.42);
+      let size = h * (s.sub ? 0.36 : 0.42) * sc;
       const room = w * 0.9 - lw - pad * 2;
       g.font = `${styleWord}700 ${size}px ${family}`;
       while (size > 8 && Math.max(g.measureText(text).width, s.sub ? g.measureText(s.sub).width * 0.55 : 0) > room) {

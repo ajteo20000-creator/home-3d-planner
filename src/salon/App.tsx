@@ -236,7 +236,7 @@ function PresentView() {
           {steps.slice(1, -1).map((st, k) => {
             const on = p.shown >= k + 1;
             return (
-              <span key={k} className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-500" style={{ background: on ? 'var(--accent)' : 'rgba(255,255,255,0.14)', opacity: on ? 1 : 0.75 }}>
+              <span key={k} className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all duration-500" style={{ background: on ? 'var(--hi)' : 'rgba(255,255,255,0.14)', color: on ? 'var(--hi-fg)' : undefined, opacity: on ? 1 : 0.75 }}>
                 {on ? '✓ ' : ''}
                 {st.title}
               </span>
@@ -248,7 +248,7 @@ function PresentView() {
         </button>
       </div>
       {step.pkg && (
-        <div key={`${p.i}-${done}`} className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 animate-[salon-pop_0.45s_ease-out] rounded-full px-4 py-1.5 text-[13px] font-bold shadow-lg md:top-24" style={{ background: done ? 'var(--accent)' : 'rgba(0,0,0,0.55)' }} data-testid="present-badge">
+        <div key={`${p.i}-${done}`} className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 animate-[salon-pop_0.45s_ease-out] rounded-full px-4 py-1.5 text-[13px] font-bold shadow-lg md:top-24" style={{ background: done ? 'var(--hi)' : 'rgba(0,0,0,0.55)', color: done ? 'var(--hi-fg)' : undefined }} data-testid="present-badge">
           {done ? `✦ ${pkgDef(step.pkg).name} 세팅 완료` : `${pkgDef(step.pkg).name} 세팅 중…`}
         </div>
       )}
@@ -256,7 +256,7 @@ function PresentView() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-4 pb-5 pt-16 sm:px-8 sm:pb-7">
         <div className="mx-auto max-w-4xl">
           <div className="flex items-center gap-2 text-[12px] font-bold tracking-[0.14em]" style={{ color: '#ff5a73' }}>
-            <span className="inline-block h-[2px] w-6" style={{ background: 'var(--accent)' }} />
+            <span className="inline-block h-[2px] w-6" style={{ background: 'var(--hi)' }} />
             {p.i === 0 ? 'BEFORE' : p.i === count - 1 ? 'AFTER' : `STEP ${p.i} / ${count - 2}`}
           </div>
           <h2 className="mt-1 text-[24px] font-extrabold tracking-tight sm:text-[34px]" data-testid="present-title">
@@ -276,7 +276,7 @@ function PresentView() {
                 ↺ 처음부터
               </button>
             )}
-            <button className={`${pill} ${p.auto ? 'bg-[var(--accent)]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
+            <button className={`${pill} ${p.auto ? 'bg-[var(--hi)] text-[var(--hi-fg)]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
               {p.auto ? '❚❚ 자동 멈춤' : '⟳ 자동 재생'}
             </button>
             <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={() => setNight(!night)}>
@@ -284,7 +284,7 @@ function PresentView() {
             </button>
             <div className="ml-auto hidden gap-1.5 sm:flex">
               {steps.map((sp, k) => (
-                <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? 'var(--accent)' : 'rgba(255,255,255,0.45)' }} />
+                <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? 'var(--hi)' : 'rgba(255,255,255,0.45)' }} />
               ))}
             </div>
           </div>
@@ -324,7 +324,7 @@ function PackageBar({ mobile }: { mobile: boolean }) {
             key={p.id}
             onClick={() => toggle(p.id)}
             title={p.desc}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm' : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)]'}`}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${on ? 'border-transparent [background:var(--pkg-on)] text-[var(--pkg-on-fg)] shadow-sm' : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:border-[var(--accent)]'}`}
             style={p.id === 'spa' ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive', fontWeight: 700 } : undefined}
             data-testid={`pkg-${p.id}`}
           >

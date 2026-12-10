@@ -168,9 +168,10 @@ describe('브랜드 톤', () => {
     expect(moodShop(t.shop, MOODS.charlang)).toBe(t.shop); // 간판 띠가 기본 회색이면 그대로
     const zone = makeItem('zone', { x: 1, z: 1 });
     expect(zone.color).toBe(BRAND.red);
-    expect(moodItem(zone, MOODS.charlang).color).toBe('#2e5b47');
+    expect(moodItem(zone, MOODS.charlang).color).toBe('#efe4d0'); // 존 바닥은 아이보리
+    expect(moodItem(zone, MOODS.charlang).textColor).toBe('#1b3a2f');
     expect(moodItem(zone, MOODS.rray)).toBe(zone);
-    expect(moodShop({ ...t.shop, fascia: BRAND.deep }, MOODS.charlang).fascia).toBe('#1f3529');
+    expect(moodShop({ ...t.shop, fascia: BRAND.deep }, MOODS.charlang).fascia).toBe('#1d1e20'); // 간판 띠는 검정
     expect(moodItem({ ...zone, color: '#123456' }, MOODS.charlang).color).toBe('#123456');
   });
 });

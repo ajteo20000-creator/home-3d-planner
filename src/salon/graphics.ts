@@ -7,6 +7,7 @@ import { rgbOf, type Mood } from './mood';
 /** 기본 그래픽의 포인트 색(브랜드 톤에 따라 바뀜) */
 const BRAND = { ...RRAY };
 let GLOW = '232,0,45';
+let toneId = 'rray';
 
 const FONT = `'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 
@@ -51,6 +52,7 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
     w: 1024,
     h: 900,
     paint: (g, w, h) => {
+      if (toneId === 'charlang') return paintDamageCharlang(g, w, h);
       const bg = g.createLinearGradient(0, 0, w, h);
       bg.addColorStop(0, BRAND.deep);
       bg.addColorStop(1, '#7a0020');
@@ -248,9 +250,43 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
   },
 };
 
+/** 데미지닥터 벽 그래픽 — 찰랑 톤: 아이보리 바탕 · 물결선 · 포레스트 타이틀 · 샌드 골드 포인트 */
+function paintDamageCharlang(g: CanvasRenderingContext2D, w: number, h: number) {
+  const C = { ivory: '#f6efe3', sand: '#e6d6bd', gold: '#a8895c', forest: '#1b3a2f', muted: '#5f6b63' };
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, C.ivory);
+  bg.addColorStop(1, C.sand);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  // 회복의 물결선(더찰랑 홈페이지 모티프)
+  g.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    g.strokeStyle = i === 1 ? 'rgba(168,137,92,0.55)' : 'rgba(27,58,47,0.18)';
+    g.beginPath();
+    const y0 = h * (0.78 + i * 0.05);
+    g.moveTo(0, y0);
+    g.bezierCurveTo(w * 0.3, y0 - h * 0.12, w * 0.6, y0 + h * 0.1, w, y0 - h * 0.06);
+    g.stroke();
+  }
+  g.textAlign = 'left';
+  // 위 작은 라벨: ── THE CHARLANG · 손상모 집중 케어
+  g.fillStyle = C.forest;
+  g.fillRect(w * 0.08, h * 0.16 - 3, w * 0.07, 4);
+  g.fillStyle = C.muted;
+  fitText(g, 'DAMAGE CARE · 손상모 복구 전문', w * 0.17, h * 0.17, w * 0.75, 30, 600);
+  g.fillStyle = C.forest;
+  fitText(g, 'DAMAGE', w * 0.08, h * 0.37, w * 0.84, 150, 900);
+  fitText(g, 'DOCTOR', w * 0.08, h * 0.53, w * 0.84, 150, 900);
+  g.fillStyle = C.gold;
+  fitText(g, '손상모 집중 케어 존', w * 0.08, h * 0.66, w * 0.8, 58, 800);
+  g.fillStyle = C.muted;
+  fitText(g, '진단 → 채움 → 열로 닫아 잠그기', w * 0.08, h * 0.74, w * 0.8, 34, 500);
+  g.fillStyle = C.forest;
+  fitText(g, 'Rray Cosmetics', w * 0.08, h * 0.93, w * 0.5, 36, 700);
+}
+
 const presetCache = new Map<string, THREE.CanvasTexture>();
 const painted: { t: THREE.CanvasTexture; g: CanvasRenderingContext2D; p: (typeof PRESETS)[string] }[] = [];
-let toneId = 'rray';
 
 /** 브랜드 톤 바꾸기: 이미 만든 기본 그래픽도 새 색으로 다시 그린다 */
 export function setGraphicsTone(m: Mood) {

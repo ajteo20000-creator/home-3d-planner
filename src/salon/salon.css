@@ -5,12 +5,23 @@
   --brand-deep: #3d0010;
   --brand-beige: #cfcbbf;
 }
-/* 찰랑 톤: 더찰랑 홈페이지의 딥 포레스트 그린 */
+/* 패키지 켜짐·강조 칩 (Rray: 레드) */
+:root {
+  --pkg-on: linear-gradient(120deg, var(--brand-deep), var(--accent));
+  --pkg-on-fg: #fff;
+  --hi: var(--accent);
+  --hi-fg: #fff;
+}
+/* 찰랑 톤: 더찰랑 홈페이지 — 아이보리 바탕 위주, 글자·버튼은 딥 포레스트, 포인트는 샌드 */
 :root[data-tone='charlang'] {
-  --accent: #2e5b47;
-  --accent-soft: rgba(46, 91, 71, 0.08);
-  --brand-deep: #1f3529;
-  --brand-beige: #e6dcc8;
+  --accent: #1b3a2f;
+  --accent-soft: #f4ecdf;
+  --brand-deep: #1b3a2f;
+  --brand-beige: #f4ecdf;
+  --pkg-on: linear-gradient(120deg, #e9dcc5, #d9c4a0);
+  --pkg-on-fg: #1b3a2f;
+  --hi: #d9c4a0;
+  --hi-fg: #1b3a2f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -18,8 +29,8 @@
     --accent-soft: rgba(255, 59, 92, 0.12);
   }
   :root[data-tone='charlang'] {
-    --accent: #6fbf9a;
-    --accent-soft: rgba(111, 191, 154, 0.14);
+    --accent: #d9c4a0;
+    --accent-soft: rgba(217, 196, 160, 0.14);
   }
   .btn-accent {
     color: #fff;

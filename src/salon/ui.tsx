@@ -100,7 +100,7 @@ export function CatalogPanel() {
                 key={p.id}
                 onClick={() => toggle(p.id)}
                 className="w-full rounded-2xl p-3 text-left shadow-sm transition"
-                style={on ? { background: spa ? 'linear-gradient(120deg, #d9c6a8, #b89a72)' : 'linear-gradient(120deg, var(--brand-deep), var(--accent))', color: '#fff' } : { background: spa ? 'linear-gradient(120deg, #f4ede2, #e6dccd)' : 'var(--accent-soft)', color: spa ? '#5b4632' : 'var(--text)' }}
+                style={on ? { background: spa ? 'linear-gradient(120deg, #d9c6a8, #b89a72)' : 'var(--pkg-on)', color: 'var(--pkg-on-fg)' } : { background: spa ? 'linear-gradient(120deg, #f4ede2, #e6dccd)' : 'var(--accent-soft)', color: spa ? '#5b4632' : 'var(--text)' }}
                 data-testid={`cat-pkg-${p.id}`}
               >
                 <div className="flex items-center justify-between text-[15px] font-extrabold tracking-tight" style={spa ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' } : undefined}>

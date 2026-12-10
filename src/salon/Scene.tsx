@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { getFloorTexture } from '../scene/materials';
-import { mountOf, type Item, type Shop, type Wall } from './data';
+import { DEFAULT_SPOTS, isPromo, mountOf, type Item, type Shop, type Wall } from './data';
 import { ItemModel } from './models';
 import { baseY, checks, FASCIA_EXTRA, glassTop, T, wallOf } from './place';
 import { beginDrag, dragTo, endDrag, useSalon, type CameraPreset } from './store';
+import { usePresent } from './present';
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 const ACCENT = '#E8002D';
@@ -364,6 +365,58 @@ function CameraRig() {
   return null;
 }
 
+/** 발표 모드: 장면 위치로 부드럽게 카메라 이동 */
+function TourRig() {
+  const p = usePresent();
+  const spots = useSalon((s) => s.project.spots) ?? DEFAULT_SPOTS;
+  const shop = useSalon((s) => s.project.shop);
+  const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
+  const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
+  const size = useThree((s) => s.size);
+  const anim = useRef<null | { t0: number; fp: THREE.Vector3; ft: THREE.Vector3; tp: THREE.Vector3; tt: THREE.Vector3 }>(null);
+  useEffect(() => {
+    if (!p.on || !controls) return;
+    const spot = spots[p.i % spots.length];
+    const aspect = size.width / Math.max(1, size.height);
+    let pos: [number, number, number], target: [number, number, number];
+    if (spot.view || !spot.pos || !spot.target) ({ pos, target } = cameraPose(spot.view ?? 'overview', shop, aspect));
+    else {
+      pos = spot.pos;
+      target = spot.target;
+    }
+    // 세로 화면(폰)에서는 매장 안 장면이 너무 좁게 보이니 화각을 넓힌다
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = aspect < 0.9 && !spot.view ? 66 : 42;
+      camera.updateProjectionMatrix();
+    }
+    anim.current = { t0: performance.now(), fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(...pos), tt: new THREE.Vector3(...target) };
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.on, p.i, p.n, controls]);
+  useFrame(() => {
+    const a = anim.current;
+    if (!a || !controls) return;
+    const t = Math.min(1, (performance.now() - a.t0) / 1600);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    camera.position.lerpVectors(a.fp, a.tp, e);
+    controls.target.lerpVectors(a.ft, a.tt, e);
+    controls.update();
+    if (t < 1) invalidate();
+    else anim.current = null;
+  });
+  // 전/후 바꿀 때 다시 그리기
+  useEffect(() => invalidate(), [p.before, invalidate]);
+  // 발표가 끝나면 원래 화각으로
+  useEffect(() => {
+    if (p.on || !(camera instanceof THREE.PerspectiveCamera) || camera.fov === 42) return;
+    camera.fov = 42;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [p.on, camera, invalidate]);
+  return null;
+}
+
 // ── 물건 + 드래그 ──
 const plane = new THREE.Plane();
 const hit = new THREE.Vector3();
@@ -376,7 +429,7 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
   const y = baseY(it, shop);
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || usePresent.getState().on) return;
     // 컷어웨이로 숨은 물건은 건너뛰고 그 뒤 물건이 잡히게
     if (!isShown(e.eventObject)) return;
     e.stopPropagation();
@@ -433,8 +486,17 @@ function ItemNode({ it, shop, night, selected, warn }: { it: Item; shop: Shop; n
   );
 }
 
+/** 발표 모드 '브랜딩 전': 홍보물·간판 그래픽을 빼고 기본 매장처럼 */
+function plain(items: Item[]): Item[] {
+  return items
+    .filter((it) => !isPromo(it.kind))
+    .map((it) => (it.kind === 'counter' || it.kind === 'partition' ? { ...it, logo: undefined, image: undefined, text: '' } : it));
+}
+
 function Items() {
-  const items = useSalon((s) => s.project.items);
+  const all = useSalon((s) => s.project.items);
+  const before = usePresent((s) => s.on && s.before);
+  const items = useMemo(() => (before ? plain(all) : all), [all, before]);
   const shop = useSalon((s) => s.project.shop);
   const night = useSalon((s) => s.project.night);
   const selectedId = useSalon((s) => s.selectedId);
@@ -497,6 +559,7 @@ export function SalonScene() {
       <Cutaway shop={shop} />
       <OrbitControls makeDefault target={init.target} maxPolarAngle={Math.PI / 2.02} minDistance={0.8} maxDistance={40} enableDamping={false} />
       <CameraRig />
+      <TourRig />
     </Canvas>
   );
 }

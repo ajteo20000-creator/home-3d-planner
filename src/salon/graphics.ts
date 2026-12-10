@@ -1,5 +1,6 @@
 // 캔버스로 만드는 기본 그래픽(업로드 전에 보이는 예시 이미지)과 글자 텍스처
 import * as THREE from 'three';
+import { resolveSrc } from './brand';
 import { BRAND } from './data';
 
 const FONT = `'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
@@ -20,11 +21,16 @@ function canvas(w: number, h: number) {
   return [c, c.getContext('2d')!] as const;
 }
 
+/** 필기체(힐링헤드스파 같은 감성 문구). 기기에 있는 필기체 → 없으면 기울인 세리프 */
+const SCRIPT = `'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT', 'URW Chancery L', 'Times New Roman', serif`;
+let family = FONT;
+let styleWord = '';
+
 /** 글자를 칸 폭에 맞춰 크기 조절해서 그린다 */
 function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, weight = 800) {
   let s = size;
   do {
-    g.font = `${weight} ${s}px ${FONT}`;
+    g.font = `${styleWord}${family === SCRIPT ? 400 : weight} ${s}px ${family}`;
     if (g.measureText(text).width <= maxW) break;
     s -= 2;
   } while (s > 8);
@@ -120,6 +126,71 @@ const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
       fitText(g, '데미지닥터 시술 체험 이벤트', w * 0.07, h * 0.56, w * 0.62, 66, 800);
       g.fillStyle = BRAND.beige;
       fitText(g, '손상모 진단 · 집중 케어 · 홈케어 키트', w * 0.07, h * 0.72, w * 0.62, 40, 600);
+    },
+  },
+  // 힐링헤드스파: 베이지 + 금색 얇은 테두리 + 필기체 (보내 주신 포스터 톤)
+  healingSpa: {
+    w: 800,
+    h: 1100,
+    paint: (g, w, h) => {
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#f3ece2');
+      bg.addColorStop(1, '#e8dccb');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      // 위쪽 사진 자리: 부드러운 김(스팀) 느낌의 빛
+      const rg = g.createRadialGradient(w * 0.62, h * 0.24, 10, w * 0.62, h * 0.24, w * 0.6);
+      rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, w, h * 0.5);
+      g.strokeStyle = '#a98a63';
+      g.lineWidth = 2;
+      g.strokeRect(w * 0.04, h * 0.03, w * 0.92, h * 0.94);
+      g.fillStyle = '#7a5b3c';
+      g.textAlign = 'center';
+      family = SCRIPT;
+      styleWord = 'italic ';
+      fitText(g, 'Healing Head Spa', w / 2, h * 0.2, w * 0.8, 110);
+      family = FONT;
+      styleWord = '';
+      g.fillStyle = '#a98a63';
+      g.fillRect(w * 0.3, h * 0.47, w * 0.4, 2);
+      g.fillStyle = '#4a3a2c';
+      fitText(g, '한 사람의 고유의 아름다움을 위해', w / 2, h * 0.56, w * 0.8, 40, 700);
+      g.fillStyle = '#6b5a48';
+      for (const [i, t] of ['두피를 이해하고', '모발을 연구하고', '세분화된 단백질로'].entries()) fitText(g, t, w / 2, h * (0.64 + i * 0.055), w * 0.7, 32, 500);
+      g.fillStyle = '#4a3a2c';
+      fitText(g, '과학과 정성이 깃드는 곳', w / 2, h * 0.84, w * 0.8, 40, 700);
+      g.fillStyle = '#7a5b3c';
+      fitText(g, 'Rray 연구소', w / 2, h * 0.92, w * 0.6, 34, 800);
+    },
+  },
+  // BACKBONE: 연한 블루그레이 + 큰 헤드라인 + 빨강 제품명
+  backbone: {
+    w: 800,
+    h: 1100,
+    paint: (g, w, h) => {
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#c9d1da');
+      bg.addColorStop(1, '#f2f4f6');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.textAlign = 'center';
+      g.fillStyle = '#2a2b2d';
+      fitText(g, 'Rray', w / 2, h * 0.08, w * 0.3, 44, 800);
+      fitText(g, '윤기와 탄력을 더하다', w / 2, h * 0.2, w * 0.86, 84, 800);
+      g.fillStyle = '#4b5057';
+      fitText(g, '어떤 명작도 흉내 낼 수 없는 당신만의 품격', w / 2, h * 0.27, w * 0.8, 30, 500);
+      // 실루엣 자리
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.beginPath();
+      g.ellipse(w / 2, h * 0.55, w * 0.22, h * 0.17, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = BRAND.red;
+      fitText(g, 'BACKBONE', w / 2, h * 0.82, w * 0.7, 78, 800);
+      g.fillStyle = '#2a2b2d';
+      fitText(g, '손상으로 흐트러진 모발의 기본 기둥을 복원합니다', w / 2, h * 0.9, w * 0.84, 28, 500);
     },
   },
   // 자연 풍경: 큐브 LED 예시
@@ -225,6 +296,7 @@ export interface TextSpec {
   fg: string;
   aspect: number; // 가로/세로
   logo?: string; // 간판 로고 dataURL
+  font?: 'sans' | 'script';
 }
 
 // ── 간판 로고: 읽어 두고, 어두운 바탕이면 로고의 검정 부분을 글자색으로 바꾼다 ──
@@ -234,7 +306,7 @@ function logoImage(src: string): HTMLImageElement | null {
   let img = logoImgs.get(src);
   if (!img) {
     img = new Image();
-    img.src = src;
+    img.src = resolveSrc(src) ?? '';
     logoImgs.set(src, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
@@ -274,6 +346,17 @@ function logoFor(src: string, bg: string, fg: string): HTMLCanvasElement | HTMLI
 const textCache = new Map<string, THREE.CanvasTexture>();
 
 function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpec) {
+  family = s.font === 'script' ? SCRIPT : FONT;
+  styleWord = s.font === 'script' ? 'italic ' : '';
+  try {
+    paintTextInner(g, w, h, s);
+  } finally {
+    family = FONT;
+    styleWord = '';
+  }
+}
+
+function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpec) {
   g.clearRect(0, 0, w, h);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -299,13 +382,13 @@ function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpe
       const lhh = lw * (lh0 / lw0);
       const text = s.text.trim();
       const pad = h * 0.18;
-      g.font = `700 ${h * 0.42}px ${FONT}`;
+      g.font = `${styleWord}700 ${h * 0.42}px ${family}`;
       let size = h * (s.sub ? 0.36 : 0.42);
       const room = w * 0.9 - lw - pad * 2;
-      g.font = `700 ${size}px ${FONT}`;
+      g.font = `${styleWord}700 ${size}px ${family}`;
       while (size > 8 && Math.max(g.measureText(text).width, s.sub ? g.measureText(s.sub).width * 0.55 : 0) > room) {
         size -= 2;
-        g.font = `700 ${size}px ${FONT}`;
+        g.font = `${styleWord}700 ${size}px ${family}`;
       }
       const tw = text ? g.measureText(text).width : 0;
       const total = lw + (text ? pad * 2 + tw : 0);
@@ -319,7 +402,7 @@ function paintText(g: CanvasRenderingContext2D, w: number, h: number, s: TextSpe
         g.fillText(text, x0 + lw + pad * 2, s.sub ? h * 0.44 : h * 0.53);
         if (s.sub) {
           g.globalAlpha = 0.8;
-          g.font = `600 ${size * 0.5}px ${FONT}`;
+          g.font = `${styleWord}600 ${size * 0.5}px ${FONT}`;
           g.fillText(s.sub, x0 + lw + pad * 2, h * 0.74);
           g.globalAlpha = 1;
         }

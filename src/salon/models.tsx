@@ -355,7 +355,7 @@ function LedPanel({ it, w, d, h, night }: P) {
 
 function Neon({ it, w, d, h, night }: P) {
   const on = it.on !== false;
-  const tex = useMemo(() => textTexture({ style: 'neon', text: it.text || ' ', bg: 'transparent', fg: it.textColor ?? '#ff2d55', aspect: w / h }), [it.text, it.textColor, w, h]);
+  const tex = useMemo(() => textTexture({ style: 'neon', text: it.text || ' ', bg: 'transparent', fg: it.textColor ?? '#ff2d55', aspect: w / h, font: it.font }), [it.text, it.textColor, w, h, it.font]);
   return (
     <group>
       {/* 투명 아크릴 판 */}
@@ -448,7 +448,7 @@ function Pendant({ it, w, h, night }: P) {
 // ── 간판·외관 ──
 function Sign({ it, w, d, h, night }: P) {
   const img = useCoverTexture(it.image, (w - 0.02) / (h - 0.02));
-  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo }), [it.text, it.sub, it.color, it.textColor, w, h, it.logo]);
+  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo, font: it.font }), [it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font]);
   const on = it.on !== false;
   const tex = img ?? txt;
   return (
@@ -495,6 +495,83 @@ function Zone({ it, w, d }: P) {
   );
 }
 
+// ── 헤드스파 ──
+/** 헤드스파 베드: 받침 + 쿠션 매트 + 머리 쪽(-z) 세면볼 + 접은 수건 */
+function SpaBed({ it, w, d, h }: P) {
+  const bowlZ = -d / 2 + 0.2;
+  const matD = d - 0.42;
+  return (
+    <group>
+      <B z={0.1} w={w * 0.7} d={d * 0.7} y0={0} y1={h - 0.2} color={it.color2 ?? '#1d1e20'} r={0.5} />
+      <RB z={-d / 2 + 0.42 + matD / 2} cy={h - 0.11} w={w} d={matD} h={0.2} radius={0.06} color={it.color} />
+      {/* 세면볼 받침 + 볼 */}
+      <B z={bowlZ} w={w * 0.75} d={0.4} y0={0} y1={h - 0.12} color={it.color2 ?? '#1d1e20'} r={0.4} />
+      <mesh position={[0, h - 0.02, bowlZ]} castShadow>
+        <sphereGeometry args={[0.22, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+        <meshStandardMaterial color="#f5f5f2" roughness={0.25} side={THREE.DoubleSide} />
+      </mesh>
+      <Cyl x={0} z={bowlZ - 0.2} y0={h - 0.02} y1={h + 0.2} r={0.015} color="#c0c3c6" m={0.8} rough={0.3} />
+      {/* 수건 */}
+      <RB z={d / 2 - 0.22} cy={h + 0.03} w={w * 0.6} d={0.22} h={0.06} radius={0.02} color="#ffffff" />
+    </group>
+  );
+}
+
+/** 파티션 벽: 앞면(+z)에 이미지 > 로고·글자 > 단색 */
+function Partition({ it, w, d, h }: P) {
+  const img = useCoverTexture(it.image, (w - 0.04) / (h - 0.04));
+  const showText = !img && (!!it.text || !!it.logo);
+  const txt = useMemo(
+    () => (showText ? textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#7a5b3c', aspect: (w - 0.04) / (h * 0.42), logo: it.logo, font: it.font }) : null),
+    [showText, it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font],
+  );
+  return (
+    <group>
+      <B w={w} d={d} y0={0} y1={h} color={it.color} r={0.8} />
+      <B w={w + 0.01} d={d + 0.01} y0={0} y1={0.06} color="#5b4632" r={0.6} />
+      {img && (
+        <mesh position={[0, h / 2, d / 2 + 0.002]}>
+          <planeGeometry args={[w - 0.04, h - 0.04]} />
+          <meshStandardMaterial map={img} roughness={0.6} />
+        </mesh>
+      )}
+      {txt && (
+        <mesh position={[0, h * 0.62, d / 2 + 0.002]}>
+          <planeGeometry args={[w - 0.04, h * 0.42]} />
+          <meshStandardMaterial map={txt} roughness={0.7} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+/** 로고월: 벽에서 살짝 띄운 판 + 뒤에서 새어 나오는 간접조명 */
+function LogoWall({ it, w, d, h, night }: P) {
+  const img = useCoverTexture(it.image, w / h);
+  const txt = useMemo(
+    () => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#1d1e20', aspect: w / h, logo: it.logo, font: it.font }),
+    [it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font],
+  );
+  const on = it.on !== false;
+  const glow = it.lightColor ?? '#fff1d6';
+  return (
+    <group>
+      {on && (
+        <mesh position={[0, h / 2, -d / 2 + 0.003]}>
+          <planeGeometry args={[w + 0.16, h + 0.16]} />
+          <meshBasicMaterial color={glow} toneMapped={false} transparent opacity={night ? 0.9 : 0.45} />
+        </mesh>
+      )}
+      <B w={w} d={d * 0.6} y0={0} y1={h} color={it.color} r={0.5} />
+      <mesh position={[0, h / 2, d * 0.3 + 0.002]}>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial map={img ?? txt} roughness={0.45} />
+      </mesh>
+      {on && night && <pointLight position={[0, h / 2, 0.5]} intensity={1.2} distance={3} decay={1.6} color={glow} />}
+    </group>
+  );
+}
+
 const MODELS: Record<Item['kind'], (p: P) => ReactNode> = {
   station: Station,
   shampoo: Shampoo,
@@ -516,6 +593,9 @@ const MODELS: Record<Item['kind'], (p: P) => ReactNode> = {
   sign: Sign,
   projSign: ProjSign,
   zone: Zone,
+  spaBed: SpaBed,
+  partition: Partition,
+  logoWall: LogoWall,
 };
 
 export function ItemModel({ it, night }: { it: Item; night: boolean }) {

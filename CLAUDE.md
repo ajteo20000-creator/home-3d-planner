@@ -72,3 +72,6 @@ src/tests     Vitest  ·  e2e/  Playwright
 - 좌표: 원점 = 실내 앞(유리)·x=0 모서리, 앞벽 z=0이 거리 쪽(z<0 바깥). 입구에서 볼 때 x=0 벽이 오른쪽(UI 라벨은 이 기준). 앞 유리 시트지는 바깥을 향해 그림.
 - 빌드: 메인 빌드에 함께 포함(`salon/index.html`, Vite multi-page) · 아티팩트용 단독 빌드 `npm run build:salon` → `dist-salon/`.
 - 테스트: `src/tests/salon.test.ts`, `e2e/salon.spec.ts` → `screenshots/salon/`. 테스트 훅 `window.__salon.itemScreen(id)`, `window.__salonStore`.
+- 브랜드 자료: `salon-brand/`(gitignore — 공개 저장소에 안 올림, 빌드에만 포함). `brand.ts`가 `import.meta.glob`으로 읽고 `brand:<파일>`로 참조, 없으면 `brandOr()`로 기본 그래픽.
+- 런칭쇼(2026-12): 기본 템플릿 `launch`(9×12m, 카운터+로고월·신제품 존·데미지닥터·샴푸·힐링헤드스파). 새 종류 spaBed·partition·logoWall, 글자체 `font: 'script'`. 세트 `healingSpaZone()`(버튼 `add-spa-set`).
+- 발표 모드(`present.ts`, 되돌리기·저장과 분리): `project.spots` 장면 투어(없으면 `DEFAULT_SPOTS`), ◀▶·스페이스·자동 재생, BEFORE/AFTER(`isPromo` 물건 숨김), Esc 나가기. 폰 세로 화면은 화각 66°.

@@ -145,3 +145,37 @@ test('매장 설정: 1인샵 템플릿 + 크기 변경', async ({ page }) => {
   await shot(page, '8-solo');
   expect(errors).toEqual([]);
 });
+
+test('런칭쇼: 힐링헤드스파 세트 · 발표 모드 투어 · 전/후 비교', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fresh(page);
+  expect((await saved(page))?.template ?? 'launch').toBe('launch');
+  // 헤드스파 세트 추가
+  await openPanel(page, 'add');
+  const n0 = (await page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length));
+  await page.getByTestId('add-spa-set').click();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length)).toBeGreaterThan(n0 + 5);
+  await page.getByTestId('undo').click();
+  // 발표 모드
+  await page.getByTestId('present-start').click();
+  await expect(page.getByTestId('present')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await shot(page, '6-present-1');
+  for (let k = 2; k <= 5; k++) {
+    await page.getByTestId('present-next').click();
+    await page.waitForTimeout(2500);
+    await shot(page, `6-present-${k}`);
+  }
+  await expect(page.getByTestId('present-title')).toHaveText('Healing Head Spa');
+  await page.getByTestId('present-next').click();
+  await page.waitForTimeout(2500);
+  await shot(page, '6-present-6');
+  await page.getByTestId('present-before').click();
+  await expect(page.getByTestId('before-badge')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await shot(page, '7-before');
+  await page.getByTestId('present-before').click();
+  await page.getByTestId('present-exit').click();
+  await expect(page.getByTestId('present')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

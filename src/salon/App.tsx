@@ -5,6 +5,8 @@ import { useIsMobile } from '../ui/useIsMobile';
 import { SalonScene } from './Scene';
 import { redo, undo, useSalon, type CameraPreset, type Panel } from './store';
 import { CatalogPanel, Inspector, ShopPanel } from './ui';
+import { DEFAULT_SPOTS } from './data';
+import { usePresent } from './present';
 
 const CAMS: { id: CameraPreset; label: string }[] = [
   { id: 'overview', label: '전체' },
@@ -116,6 +118,9 @@ function TopBar({ mobile }: { mobile: boolean }) {
           {saveError === 'full' ? '⚠ 저장 공간 부족 — 사진을 줄여 주세요' : '자동저장 꺼짐 (이 화면에선 저장 안 됨)'}
         </span>
       )}
+      <button className="btn btn-accent" onClick={startPresent} data-testid="present-start">
+        ▶{mobile ? '' : ' 발표 모드'}
+      </button>
       <button className="icon-btn" onClick={undo} disabled={!canUndo} aria-label="되돌리기" data-testid="undo">
         ↶
       </button>
@@ -133,6 +138,120 @@ function TopBar({ mobile }: { mobile: boolean }) {
         </>
       )}
     </header>
+  );
+}
+
+function startPresent() {
+  const s = useSalon.getState();
+  s.select(null);
+  s.setPanel(null);
+  usePresent.getState().start();
+  document.documentElement.requestFullscreen?.().catch(() => {});
+}
+function stopPresent() {
+  usePresent.getState().stop();
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+}
+
+/** 발표 모드: 3D 전체 화면 + 장면 자막 + 넘기기 + 브랜딩 전/후 */
+function PresentView() {
+  const p = usePresent();
+  const spots = useSalon((s) => s.project.spots) ?? DEFAULT_SPOTS;
+  const night = useSalon((s) => s.project.night);
+  const setNight = useSalon((s) => s.setNight);
+  const name = useSalon((s) => s.project.name);
+  const count = spots.length;
+  const spot = spots[p.i % count];
+  const next = () => p.go(p.i + 1, count);
+  const prev = () => p.go(p.i - 1, count);
+  useEffect(() => {
+    if (!p.auto) return;
+    const t = window.setTimeout(() => usePresent.getState().go(usePresent.getState().i + 1, count), 6500);
+    return () => window.clearTimeout(t);
+  }, [p.auto, p.i, p.n, count]);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const st = usePresent.getState();
+      if (e.key === 'Escape') stopPresent();
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        st.go(st.i + 1, count);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') st.go(st.i - 1, count);
+      else if (e.key.toLowerCase() === 'b') st.toggleBefore();
+      else if (e.key.toLowerCase() === 'n') useSalon.getState().setNight(!useSalon.getState().project.night);
+    };
+    window.addEventListener('keydown', on);
+    // 브라우저 전체 화면을 Esc로 나가면 발표 모드도 끝
+    const fs = () => !document.fullscreenElement && usePresent.getState().on && usePresent.getState().stop();
+    document.addEventListener('fullscreenchange', fs);
+    return () => {
+      window.removeEventListener('keydown', on);
+      document.removeEventListener('fullscreenchange', fs);
+    };
+  }, [count]);
+  const pill = 'pointer-events-auto rounded-full px-3.5 py-2 text-[13px] font-semibold backdrop-blur transition';
+  return (
+    <div className="fixed inset-0 bg-black text-white" data-testid="present">
+      <SceneGuard>
+        <SalonScene />
+      </SceneGuard>
+      {/* 위: 브랜드 + 나가기 */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/45 to-transparent p-4 sm:p-6">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-black" style={{ background: '#E8002D' }}>
+            R
+          </span>
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.18em] opacity-80">RRAY SPECIALTY STORE</p>
+            <p className="text-[15px] font-bold leading-tight">{name}</p>
+          </div>
+        </div>
+        <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={stopPresent} data-testid="present-exit">
+          ✕ 나가기
+        </button>
+      </div>
+      {p.before && (
+        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-[13px] font-semibold" data-testid="before-badge">
+          BEFORE · 기본 매장
+        </div>
+      )}
+      {/* 아래: 자막 + 조작 */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-4 pb-5 pt-16 sm:px-8 sm:pb-7">
+        <div className="mx-auto max-w-4xl">
+          <div className="flex items-center gap-2 text-[12px] font-bold tracking-[0.14em]" style={{ color: '#ff5a73' }}>
+            <span className="inline-block h-[2px] w-6" style={{ background: '#E8002D' }} />
+            {String(p.i + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+          </div>
+          <h2 className="mt-1 text-[24px] font-extrabold tracking-tight sm:text-[34px]" data-testid="present-title">
+            {spot.title}
+          </h2>
+          <p className="mt-1 max-w-2xl text-[14px] leading-relaxed opacity-90 sm:text-[17px]">{spot.caption}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={prev} aria-label="이전 장면">
+              ◀
+            </button>
+            <button className={`${pill} bg-white text-black`} onClick={next} data-testid="present-next" aria-label="다음 장면">
+              다음 ▶
+            </button>
+            <button className={`${pill} ${p.auto ? 'bg-[#E8002D]' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleAuto} data-testid="present-auto">
+              {p.auto ? '❚❚ 자동 멈춤' : '⟳ 자동 재생'}
+            </button>
+            <span className="mx-1 hidden h-5 w-px bg-white/25 sm:inline-block" />
+            <button className={`${pill} ${p.before ? 'bg-white text-black' : 'bg-white/15 hover:bg-white/25'}`} onClick={p.toggleBefore} data-testid="present-before">
+              {p.before ? 'AFTER 보기' : 'BEFORE 보기'}
+            </button>
+            <button className={`${pill} bg-white/15 hover:bg-white/25`} onClick={() => setNight(!night)}>
+              {night ? '☀ 낮' : '🌙 밤'}
+            </button>
+            <div className="ml-auto hidden gap-1.5 sm:flex">
+              {spots.map((sp, k) => (
+                <button key={k} title={sp.title} onClick={() => p.go(k, count)} className="pointer-events-auto h-2 rounded-full transition-all" style={{ width: k === p.i ? 22 : 8, background: k === p.i ? '#E8002D' : 'rgba(255,255,255,0.45)' }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -245,7 +364,7 @@ export default function App() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || usePresent.getState().on) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -258,9 +377,10 @@ export default function App() {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
+  const presenting = usePresent((s) => s.on);
   return (
     <>
-      {mobile ? <Mobile /> : <Desktop />}
+      {presenting ? <PresentView /> : mobile ? <Mobile /> : <Desktop />}
       <ShotModal />
     </>
   );

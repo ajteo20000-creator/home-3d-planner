@@ -88,3 +88,29 @@ describe('끌어 옮기기 규칙', () => {
     expect(facadeY(s, shop, 50)).toBeLessThan(shop.h + 1);
   });
 });
+
+describe('런칭쇼 템플릿', () => {
+  it('9×12m · 헤드스파·데미지닥터·로고월 포함, 겹침·천장 초과 없음', async () => {
+    const { template } = await import('../salon/data');
+    const { checks, place } = await import('../salon/place');
+    const t = template('launch');
+    expect(t.shop.w).toBe(9);
+    expect(t.shop.d).toBe(12);
+    const kinds = new Set(t.items.map((i) => i.kind));
+    for (const k of ['spaBed', 'partition', 'logoWall', 'cube', 'counter', 'sign'] as const) expect(kinds.has(k)).toBe(true);
+    const items = t.items.map((it) => place(it, it.x, it.z, t.shop, false));
+    expect([...checks(items, t.shop).keys()]).toEqual([]);
+    expect(t.spots?.length).toBeGreaterThanOrEqual(5);
+  });
+  it('헤드스파 세트는 작은 매장에도 안쪽 벽에 들어간다', async () => {
+    const { healingSpaZone, template } = await import('../salon/data');
+    const { place } = await import('../salon/place');
+    const t = template('small');
+    const items = healingSpaZone(t.shop).map((it) => place(it, it.x, it.z, t.shop, false));
+    for (const it of items) {
+      expect(it.x).toBeGreaterThanOrEqual(0);
+      expect(it.x).toBeLessThanOrEqual(t.shop.w);
+      expect(it.z).toBeLessThanOrEqual(t.shop.d);
+    }
+  });
+});

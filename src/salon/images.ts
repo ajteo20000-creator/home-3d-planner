@@ -3,15 +3,18 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { opaqueBounds, removeBackground } from '../lib/photo';
+import { resolveSrc } from './brand';
 import { presetAspect, presetTexture } from './graphics';
 
 const cache = new Map<string, THREE.Texture>();
 
-export function useImageTexture(src: string | undefined): THREE.Texture | null {
+export function useImageTexture(raw: string | undefined): THREE.Texture | null {
   const invalidate = useThree((s) => s.invalidate);
   return useMemo(() => {
+    if (!raw) return null;
+    if (raw.startsWith('preset:')) return presetTexture(raw.slice(7));
+    const src = resolveSrc(raw);
     if (!src) return null;
-    if (src.startsWith('preset:')) return presetTexture(src.slice(7));
     const hit = cache.get(src);
     if (hit) return hit;
     // 화면은 변화가 있을 때만 그리므로 사진을 다 읽으면 한 번 다시 그린다
@@ -23,7 +26,7 @@ export function useImageTexture(src: string | undefined): THREE.Texture | null {
     t.anisotropy = 4;
     cache.set(src, t);
     return t;
-  }, [src, invalidate]);
+  }, [raw, invalidate]);
 }
 
 /** 면 비율(가로/세로)에 맞춰 찌그러지지 않게 가운데를 잘라 채운다(cover) */
@@ -79,8 +82,9 @@ export async function readImage(file: Blob, max = 1280): Promise<{ src: string; 
 }
 
 /** 이미지 비율 (업로드 사진은 읽어서) */
-export function imageAspect(src: string): Promise<number> {
-  if (src.startsWith('preset:')) return Promise.resolve(presetAspect(src.slice(7)));
+export function imageAspect(raw: string): Promise<number> {
+  if (raw.startsWith('preset:')) return Promise.resolve(presetAspect(raw.slice(7)));
+  const src = resolveSrc(raw) ?? '';
   return new Promise((ok) => {
     const i = new Image();
     i.onload = () => ok(i.naturalWidth / Math.max(1, i.naturalHeight));

@@ -1,7 +1,8 @@
 // 미용실 시안 UI: 물건 추가(카탈로그) · 선택한 물건 설정 · 매장 설정
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { FLOOR_FINISHES, WALL_PALETTE, type FloorFinishId } from '../data/presets';
-import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasLogo, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
+import { BRAND, CATALOG, CATEGORIES, entryOf, hasImage, hasFont, hasLogo, hasText, IMAGE_PRESETS, isLight, mountOf, TEMPLATES, type Item, type Wall } from './data';
+import { BRAND_ASSETS, resolveSrc } from './brand';
 import { presetDataUrl } from './graphics';
 import { imageAspect, readImage, readLogo } from './images';
 import { checks, wallOf } from './place';
@@ -79,6 +80,7 @@ const LIGHT_COLORS = ['#fff1d6', '#ffe2b8', '#ffffff', '#e6f0ff', '#ff6a80', '#7
 export function CatalogPanel() {
   const add = useSalon((s) => s.add);
   const addZone = useSalon((s) => s.addZoneSet);
+  const addSpa = useSalon((s) => s.addSpaSet);
   const setPanel = useSalon((s) => s.setPanel);
   const pick = (fn: () => void) => {
     fn();
@@ -94,6 +96,15 @@ export function CatalogPanel() {
       >
         <div className="text-[15px] font-extrabold tracking-tight">＋ 데미지닥터 존 세트</div>
         <div className="mt-0.5 text-[12px] opacity-85">바닥 표시 · 벽 그래픽 · 네온 · 큐브 LED · 진열장 · 레일 조명 한 번에</div>
+      </button>
+      <button
+        onClick={() => pick(addSpa)}
+        className="w-full rounded-2xl p-3 text-left shadow-sm"
+        style={{ background: 'linear-gradient(120deg, #efe4d2, #CFCBBF)', color: '#5b4632' }}
+        data-testid="add-spa-set"
+      >
+        <div className="text-[15px] font-extrabold tracking-tight" style={{ fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' }}>＋ Healing Head Spa 세트</div>
+        <div className="mt-0.5 text-[12px] opacity-85">안쪽 모서리에 파티션 방 · 스파 베드 2 · 따뜻한 조명 · 포스터 · 네온</div>
       </button>
       {CATEGORIES.map((cat) => (
         <Section key={cat} title={cat}>
@@ -118,6 +129,9 @@ export function CatalogPanel() {
 }
 
 // ── 이미지 고르기 ──
+const BRAND_POSTERS = BRAND_ASSETS.filter((a) => a.type === 'poster');
+const BRAND_LOGOS = BRAND_ASSETS.filter((a) => a.type === 'logo');
+
 const IMAGE_TITLE: Partial<Record<Item['kind'], string>> = { sign: '간판 전체를 이미지로', projSign: '간판 면을 이미지로', counter: '앞면 그래픽', zone: '바닥 그래픽' };
 const FITTABLE: Item['kind'][] = ['poster', 'xbanner', 'sheet', 'ledPanel', 'zone', 'sign'];
 const OPTIONAL_IMAGE: Item['kind'][] = ['sign', 'projSign', 'counter', 'zone'];
@@ -125,7 +139,7 @@ const OPTIONAL_IMAGE: Item['kind'][] = ['sign', 'projSign', 'counter', 'zone'];
 /** 이 시안에 올린 사진들(다른 물건에도 다시 쓰기) */
 function useMyImages() {
   const items = useSalon((s) => s.project.items);
-  return useMemo(() => [...new Set(items.map((i) => i.image).filter((v): v is string => !!v && !v.startsWith('preset:')))], [items]);
+  return useMemo(() => [...new Set(items.map((i) => i.image).filter((v): v is string => !!v && !v.startsWith('preset:') && !v.startsWith('brand:')))], [items]);
 }
 
 function ImagePicker({ it }: { it: Item }) {
@@ -183,9 +197,29 @@ function ImagePicker({ it }: { it: Item }) {
           </button>
         ))}
         <button onClick={() => file.current?.click()} className={`flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed text-[10px] leading-tight text-[var(--muted)] ${it.image && !it.image.startsWith('preset:') ? 'border-[var(--accent)]' : 'border-[var(--muted)]'}`} data-testid="upload-image">
-          {it.image && !it.image.startsWith('preset:') ? <img src={it.image} alt="" className="h-full w-full object-cover" /> : busy ? '읽는 중…' : <>📷<br />내 사진</>}
+          {it.image && !it.image.startsWith('preset:') && !it.image.startsWith('brand:') ? <img src={it.image} alt="" className="h-full w-full object-cover" /> : busy ? '읽는 중…' : <>📷<br />내 사진</>}
         </button>
       </div>
+      {BRAND_POSTERS.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] text-[var(--muted)]">Rray 브랜드 자료</p>
+          <div className="grid grid-cols-5 gap-1.5" data-testid="brand-images">
+            {BRAND_POSTERS.map((a) => (
+              <button
+                key={a.id}
+                title={a.name}
+                onClick={async () => {
+                  update(it.id, { image: `brand:${a.id}` });
+                  if (it.kind === 'poster' || it.kind === 'xbanner') await fitToImage(`brand:${a.id}`);
+                }}
+                className={`overflow-hidden rounded-lg border ${it.image === `brand:${a.id}` ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`}
+              >
+                <img src={a.url} alt={a.name} className="aspect-square w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {mine.length > 0 && (
         <div className="space-y-1">
           <p className="text-[11px] text-[var(--muted)]">내 이미지 (이 시안에 올린 사진)</p>
@@ -216,14 +250,14 @@ function ImagePicker({ it }: { it: Item }) {
 function MyLogos({ it }: { it: Item }) {
   const items = useSalon((s) => s.project.items);
   const update = useSalon((s) => s.update);
-  const logos = useMemo(() => [...new Set(items.map((i) => i.logo).filter((v): v is string => !!v && v !== it.logo))], [items, it.logo]);
+  const logos = useMemo(() => [...new Set(items.map((i) => i.logo).filter((v): v is string => !!v && v !== it.logo && !v.startsWith('brand:')))], [items, it.logo]);
   if (!logos.length) return null;
   return (
     <div className="flex items-center gap-1" data-testid="my-logos">
       <span className="text-[11px] text-[var(--muted)]">같은 로고:</span>
       {logos.slice(0, 3).map((src, k) => (
         <button key={k} onClick={() => update(it.id, { logo: src, image: undefined })} className="h-7 rounded-md border border-[var(--border)] bg-white px-1">
-          <img src={src} alt="로고" className="h-5 object-contain" />
+          <img src={resolveSrc(src)} alt="로고" className="h-5 object-contain" />
         </button>
       ))}
     </div>
@@ -248,6 +282,20 @@ function LogoPicker({ it }: { it: Item }) {
   };
   return (
     <Section title="로고" right={<MyLogos it={it} />}>
+      {BRAND_LOGOS.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="brand-logos">
+          {BRAND_LOGOS.map((a) => (
+            <button
+              key={a.id}
+              onClick={() => update(it.id, { logo: `brand:${a.id}`, image: undefined })}
+              className={`flex h-10 items-center gap-1.5 rounded-lg border bg-white px-2 text-[11px] text-[#24272b] ${it.logo === `brand:${a.id}` ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`}
+            >
+              <img src={a.url} alt="" className="h-6 object-contain" />
+              {a.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <button
           onClick={() => file.current?.click()}
@@ -255,7 +303,7 @@ function LogoPicker({ it }: { it: Item }) {
           style={it.logo ? { background: it.color } : undefined}
           data-testid="upload-logo"
         >
-          {it.logo ? <img src={it.logo} alt="로고" className="max-h-11 object-contain" /> : '＋ 로고 파일 올리기 (PNG 추천)'}
+          {it.logo ? <img src={resolveSrc(it.logo)} alt="로고" className="max-h-11 object-contain" /> : '＋ 로고 파일 올리기 (PNG 추천)'}
         </button>
         {it.logo && (
           <button className="btn" onClick={() => update(it.id, { logo: undefined })}>
@@ -341,6 +389,16 @@ export function Inspector() {
         <Section title="글자">
           <input value={it.text ?? ''} onChange={(ev) => update(it.id, { text: ev.target.value })} placeholder="문구" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" data-testid="item-text" />
           {it.kind === 'sign' && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
+          {(it.kind === 'logoWall' || it.kind === 'partition') && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
+          {hasFont(it.kind) && (
+            <div className="grid grid-cols-2 gap-1.5" data-testid="font-buttons">
+              {(['sans', 'script'] as const).map((f) => (
+                <button key={f} className={`rounded-lg border py-1.5 text-[13px] ${(it.font ?? 'sans') === f ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]' : 'border-[var(--border)]'}`} onClick={() => update(it.id, { font: f })} style={f === 'script' ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive' } : undefined}>
+                  {f === 'sans' ? '고딕' : 'Script'}
+                </button>
+              ))}
+            </div>
+          )}
           <Swatches value={it.textColor ?? '#ffffff'} colors={TEXT_COLORS} onPick={(c) => update(it.id, { textColor: c })} />
           {(it.kind === 'sign' || it.kind === 'projSign' || it.kind === 'zone') && it.image && (
             <button className="text-[12px] font-semibold text-[var(--accent)]" onClick={() => update(it.id, { image: undefined })}>

@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
 import { obbOverlap } from '../lib/geometry';
-import { damageDoctorZone, defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type TemplateId } from './data';
+import { damageDoctorZone, healingSpaZone, defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type TemplateId } from './data';
 import { facadeY, fp, place, placeOnWall, wallOf } from './place';
 
 export const STORAGE_KEY = 'salon3d:v1';
@@ -42,6 +42,7 @@ interface State {
   setNight: (night: boolean) => void;
   add: (kind: Kind, at?: { x: number; z: number }) => string;
   addZoneSet: () => void;
+  addSpaSet: () => void;
   update: (id: string, patch: Partial<Item>) => void;
   remove: (id: string) => void;
   duplicate: (id: string) => void;
@@ -64,7 +65,7 @@ export const useSalon = create<State>()(
 
       applyTemplate: (id) => {
         const t = template(id);
-        set((s) => ({ project: { ...s.project, template: id, shop: t.shop, items: settleAll(t.items, t.shop) }, selectedId: null }));
+        set((s) => ({ project: { ...s.project, template: id, shop: t.shop, items: settleAll(t.items, t.shop), spots: t.spots }, selectedId: null }));
         get().goCamera('overview');
       },
       setShop: (patch) =>
@@ -93,6 +94,11 @@ export const useSalon = create<State>()(
         const s = get();
         const items = settleAll(damageDoctorZone(s.project.shop), s.project.shop);
         set({ project: { ...s.project, items: [...s.project.items, ...items] }, selectedId: items[0].id });
+      },
+      addSpaSet: () => {
+        const s = get();
+        const items = settleAll(healingSpaZone(s.project.shop), s.project.shop);
+        set({ project: { ...s.project, items: [...s.project.items, ...items] }, selectedId: items[1].id });
       },
       update: (id, patch) =>
         set((s) => ({

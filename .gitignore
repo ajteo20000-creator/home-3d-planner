@@ -5,3 +5,5 @@ playwright-report
 *.log
 dist-artifact
 dist-salon
+salon-brand/
+screenshots/salon/

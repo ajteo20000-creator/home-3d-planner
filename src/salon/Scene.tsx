@@ -405,6 +405,11 @@ function Flyer() {
   useFrame(() => {
     const a = flight.current;
     if (!a || !controls) return;
+    // 날아가는 중에 걸어보기로 바꾸면 비행 취소
+    if (useSalon.getState().camera.preset === 'walk') {
+      flight.current = null;
+      return;
+    }
     const t = Math.min(1, (performance.now() - a.t0) / a.dur);
     const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     camera.position.lerpVectors(a.fp, a.tp, e);

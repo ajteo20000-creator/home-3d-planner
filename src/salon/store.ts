@@ -98,14 +98,14 @@ export const useSalon = create<State>()(
         const s = get();
         const on = !hasPkg(s.project.items, id);
         set({ project: setPkg(s.project, id, on), selectedId: null });
-        // 켜면 그 자리로 카메라가 날아간다(걸어보기 중엔 그대로)
-        if (on && fly && s.camera.preset !== 'walk') useFly.getState().fly(stepOf(s.project.shop, id));
+        // 켜면 그 자리로, 빼면 첫 화면(전체 보기)으로 카메라가 날아간다(걸어보기 중엔 그대로)
+        if (fly && s.camera.preset !== 'walk') useFly.getState().fly(on ? stepOf(s.project.shop, id) : { title: '', caption: '', view: 'overview' });
       },
       setAllPkgs: (on) => {
         let p = get().project;
         for (const def of PACKAGES) if (hasPkg(p.items, def.id) !== on) p = setPkg(p, def.id, on);
         set({ project: p, selectedId: null });
-        if (get().camera.preset !== 'walk') get().goCamera('overview');
+        if (get().camera.preset !== 'walk') useFly.getState().fly({ title: '', caption: '', view: 'overview' });
       },
       update: (id, patch) =>
         set((s) => ({

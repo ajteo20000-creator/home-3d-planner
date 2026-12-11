@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { temporal } from 'zundo';
 import { obbOverlap } from '../lib/geometry';
 import { defaultProject, entryOf, isSoft, makeItem, mountOf, newId, template, type Item, type Kind, type Project, type Shop, type PkgId, type TemplateId } from './data';
-import { hasPkg, PACKAGES, setPkg, stepOf } from './packages';
+import { hasPkg, PACKAGES, PKG_REV, setPkg, stepOf } from './packages';
 import { useFly } from './present';
 import { facadeY, fp, place, placeOnWall, wallOf } from './place';
 
@@ -18,7 +18,12 @@ function load(): Project | null {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (!raw || raw.schema !== SCHEMA || !raw.project?.shop || !Array.isArray(raw.project.items)) return null;
-    return { ...defaultProject(), ...raw.project };
+    let p: Project = { ...defaultProject(), ...raw.project };
+    // 패키지 디자인이 바뀌었으면 켜 둔 패키지만 새 디자인으로 다시 넣는다(다른 물건은 그대로)
+    if (p.pkgRev !== PKG_REV) {
+      for (const d of PACKAGES) if (hasPkg(p.items, d.id)) p = setPkg(setPkg(p, d.id, false), d.id, true);
+    }
+    return p;
   } catch {
     return null;
   }
@@ -180,7 +185,7 @@ useSalon.subscribe((s, prev) => {
   clearTimeout(timer);
   timer = setTimeout(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: SCHEMA, project: useSalon.getState().project }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: SCHEMA, project: { ...useSalon.getState().project, pkgRev: PKG_REV } }));
       if (useSalon.getState().saveError) useSalon.setState({ saveError: null });
     } catch (e) {
       useSalon.setState({ saveError: (e as Error)?.name === 'QuotaExceededError' ? 'full' : 'blocked' });

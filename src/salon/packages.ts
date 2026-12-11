@@ -17,6 +17,9 @@ export interface PackageDef {
 /** 기본(패키지가 아닌) 카운터 */
 const baseCounter = (items: Item[]) => items.find((i) => i.kind === 'counter' && !i.pkg);
 
+/** 패키지 디자인을 바꾸면 올린다 → 저장된 매장도 열 때 새 디자인으로 바뀜 */
+export const PKG_REV = 2;
+
 export const PACKAGES: PackageDef[] = [
   {
     id: 'facade',

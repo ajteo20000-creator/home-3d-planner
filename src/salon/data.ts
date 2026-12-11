@@ -89,6 +89,8 @@ export interface Project {
   night: boolean;
   /** 브랜드 톤(Rray 레드 대신 쓸 색. 없으면 찰랑 톤) */
   mood?: import('./mood').MoodId;
+  /** 저장할 때의 패키지 디자인 버전(바뀌면 켜 둔 패키지를 새 디자인으로 다시 세팅) */
+  pkgRev?: number;
 }
 
 export interface CatalogEntry {

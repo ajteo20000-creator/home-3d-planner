@@ -446,7 +446,7 @@ function Pendant({ it, w, h, night }: P) {
 // ── 간판·외관 ──
 function Sign({ it, w, d, h, night }: P) {
   const img = useCoverTexture(it.image, (w - 0.02) / (h - 0.02));
-  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo, font: it.font }), [it.text, it.sub, it.color, it.textColor, w, h, it.logo, it.font]);
+  const txt = useMemo(() => textTexture({ style: 'sign', text: it.text || ' ', sub: it.sub || undefined, small: it.small || undefined, bg: it.color, fg: it.textColor ?? '#ffffff', aspect: w / h, logo: it.logo, font: it.font }), [it.text, it.sub, it.small, it.color, it.textColor, w, h, it.logo, it.font]);
   const on = it.on !== false;
   const tex = img ?? txt;
   return (

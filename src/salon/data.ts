@@ -45,6 +45,8 @@ export interface Item {
   logo?: string; // 간판 로고(투명 PNG dataURL) — 글자 왼쪽에 붙는다
   text?: string;
   sub?: string;
+  /** 간판 매장명 옆 작은 글자(예: 한글 '알레이') */
+  small?: string;
   textColor?: string;
   lightColor?: string;
   on?: boolean; // 조명·LED 켜짐

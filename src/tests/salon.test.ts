@@ -107,7 +107,7 @@ describe('런칭쇼 템플릿 + Rray 패키지', () => {
     for (const d of PACKAGES) p = setPkg(p, d.id, true);
     for (const d of PACKAGES) expect(hasPkg(p.items, d.id)).toBe(true);
     const kinds = new Set(p.items.map((i) => i.kind));
-    for (const k of ['spaBed', 'partition', 'logoWall', 'cube', 'sign', 'neon'] as const) expect(kinds.has(k)).toBe(true);
+    for (const k of ['spaBed', 'partition', 'poster', 'cube', 'sign', 'neon'] as const) expect(kinds.has(k)).toBe(true);
     expect(p.items.find((i) => i.kind === 'counter' && !i.pkg)?.logo).toBeTruthy();
     expect([...checks(p.items, p.shop).keys()].map((id) => p.items.find((i) => i.id === id)?.name)).toEqual([]);
     for (const d of PACKAGES) p = setPkg(p, d.id, false);

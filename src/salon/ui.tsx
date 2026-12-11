@@ -395,6 +395,7 @@ export function Inspector() {
       {hasText(it.kind) && (
         <Section title="글자">
           <input value={it.text ?? ''} onChange={(ev) => update(it.id, { text: ev.target.value })} placeholder="문구" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" data-testid="item-text" />
+          {it.kind === 'sign' && <input value={it.small ?? ''} onChange={(ev) => update(it.id, { small: ev.target.value })} placeholder="매장명 옆 작은 글자 (예: 알레이)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
           {it.kind === 'sign' && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
           {(it.kind === 'logoWall' || it.kind === 'partition') && <input value={it.sub ?? ''} onChange={(ev) => update(it.id, { sub: ev.target.value })} placeholder="작은 문구 (선택)" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 text-sm outline-none focus:border-[var(--accent)]" />}
           {hasFont(it.kind) && (

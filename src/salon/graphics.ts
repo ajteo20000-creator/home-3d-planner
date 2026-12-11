@@ -43,10 +43,186 @@ function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number
   g.fillText(text, x, y);
 }
 
+// ── 카운터 뒤 복구 안내 포스터 ──
+type RepairCopy = { no: string; lead: string; body: string; close: string; points: [string, string][]; flow?: boolean };
+const REPAIR: Record<'A' | 'B', RepairCopy> = {
+  A: {
+    no: '01',
+    lead: '매직도 펌도 거절당한 극손상모, 복구 특화매장에서 해답을 찾으세요.',
+    body: '본 매장은 사단법인 한국모발전문가협회의 표준 복구 프로토콜과 알레이(RRAY)의 25년 임상 기술력을 결합해, 녹고 탄 모발의 속 구조부터 단단히 재건합니다.',
+    close: '겉만 감추는 임시방편이 아닌 본질적인 복구, 자르기 전에 먼저 1:1 정밀 진단으로 건강한 탄력과 윤기를 되찾아보세요.',
+    points: [['표준 복구 프로토콜', '한국모발전문가협회'], ['25년 임상 기술력', '알레이(RRAY)'], ['1:1 정밀 진단', '속 구조부터 재건']],
+  },
+  B: {
+    no: '02',
+    lead: '빗질조차 안 되는 녹은 머리·탄 머리, 아직 자르지 마세요.',
+    body: '겉보기엔 포기해야 할 것 같아도, 모발 속 잔존 탄력과 손상 깊이를 정확히 진단해 보면 복구 가능한 경우가 많습니다. 복구 특화매장에서는 전문가의 정밀 진단과 객관적인 소견을 바탕으로, 무리한 시술 대신 내 모발에 꼭 맞는 최적의 복구 방향을 제시합니다.',
+    close: '가위를 들기 전, 먼저 전문가와 상담해 보세요.',
+    points: [['정밀 진단', '잔존 탄력·손상 깊이'], ['객관적 소견', '전문가 판단'], ['맞춤 복구', '최적의 복구 방향']],
+    flow: true,
+  },
+};
+function repairText(k: 'A' | 'B') {
+  const c = REPAIR[k];
+  return `녹은머리, 탄머리 복구전문 RRAY HAIR 알레이 극손상모 복구 특화매장 ${c.no}${c.lead}${c.body}${c.close}${c.points.flat().join('')}→`;
+}
+
+/** 글자 단위 줄바꿈(가능하면 띄어쓰기에서 끊는다) */
+function wrapLines(g: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  for (const word of words) {
+    const t = cur ? `${cur} ${word}` : word;
+    if (g.measureText(t).width <= maxW) {
+      cur = t;
+      continue;
+    }
+    if (cur) lines.push(cur);
+    cur = word;
+    // 한 단어가 너무 길면 글자로 쪼갠다
+    while (g.measureText(cur).width > maxW) {
+      let i = cur.length;
+      while (i > 1 && g.measureText(cur.slice(0, i)).width > maxW) i--;
+      lines.push(cur.slice(0, i));
+      cur = cur.slice(i);
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function paragraph(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, weight: number, lh: number) {
+  g.font = `${weight} ${size}px ${FONT}`;
+  const lines = wrapLines(g, text, maxW);
+  lines.forEach((l, i) => g.fillText(l, x, y + i * size * lh));
+  return y + lines.length * size * lh;
+}
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+/** 매장 안내 포스터: 라벨 → 큰 제목 → 리드 → 본문 → 핵심 3칸 → 맺음 문장 → 하단 서명 */
+function paintRepairPoster(g: CanvasRenderingContext2D, w: number, h: number, c: RepairCopy) {
+  const ch = toneId === 'charlang';
+  const C = ch
+    ? { bg0: '#f7f1e6', bg1: '#ece0cb', title: '#1b3a2f', accent: '#a8895c', text: '#3e4a43', muted: '#7d847d', card: 'rgba(255,255,255,0.55)', line: 'rgba(168,137,92,0.6)', band: '#1b3a2f', bandFg: '#f4ecdf' }
+    : { bg0: '#ffffff', bg1: '#f3f1ec', title: '#1d1e20', accent: '#E8002D', text: '#3a3b3e', muted: '#8a8b8e', card: 'rgba(232,0,45,0.05)', line: 'rgba(232,0,45,0.45)', band: '#3D0010', bandFg: '#ffffff' };
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, C.bg0);
+  bg.addColorStop(1, C.bg1);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  // 얇은 안쪽 테두리
+  g.strokeStyle = C.line;
+  g.lineWidth = 3;
+  g.strokeRect(44, 44, w - 88, h - 88);
+
+  const L = 120, R = w - 120, W = R - L;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  // 라벨 + 번호
+  g.fillStyle = C.accent;
+  g.fillRect(L, 158, 64, 5);
+  g.font = `700 34px ${FONT}`;
+  g.fillText('극손상모 복구 특화매장', L + 88, 172);
+  g.textAlign = 'right';
+  g.font = `300 34px ${FONT}`;
+  g.fillStyle = C.muted;
+  g.fillText(`${c.no} / 02`, R, 172);
+  g.textAlign = 'left';
+
+  // 큰 제목
+  g.fillStyle = C.title;
+  fitText(g, '녹은머리, 탄머리', L - 4, 360, W, 124, 900);
+  g.fillStyle = C.accent;
+  fitText(g, '복구전문', L - 8, 548, W, 178, 900);
+
+  // 구분선
+  g.fillStyle = C.title;
+  g.fillRect(L, 592, 90, 6);
+
+  // 리드
+  g.fillStyle = C.title;
+  let y = paragraph(g, c.lead, L, 688, W, 54, 800, 1.4);
+  // 본문
+  g.fillStyle = C.text;
+  y = paragraph(g, c.body, L, y + 30, W, 38, 500, 1.7);
+
+  // 아래(맺음 띠·핵심 3칸)는 바닥 기준으로 맞춘다 → 두 장의 높이가 같다
+  g.font = `700 40px ${FONT}`;
+  const lines = wrapLines(g, c.close, W - 80);
+  const bandH = 64 + lines.length * 58;
+  const by = h - 205 - bandH;
+  // 핵심 3칸(B는 화살표로 잇는 흐름)
+  const bh = 180, top = Math.min(by - 40 - bh, Math.max(y + 20, by - 48 - bh)), gap = c.flow ? 56 : 24;
+  const bw = (W - gap * 2) / 3;
+  c.points.forEach(([a, b], i) => {
+    const x = L + i * (bw + gap);
+    g.fillStyle = C.card;
+    roundRect(g, x, top, bw, bh, 20);
+    g.fill();
+    g.strokeStyle = C.line;
+    g.lineWidth = 2;
+    g.stroke();
+    g.textAlign = 'center';
+    g.fillStyle = C.accent;
+    g.font = `800 26px ${FONT}`;
+    g.fillText(c.flow ? `STEP ${i + 1}` : `0${i + 1}`, x + bw / 2, top + 48);
+    g.fillStyle = C.title;
+    fitText(g, a, x + bw / 2, top + 106, bw - 30, 38, 800);
+    g.fillStyle = C.muted;
+    fitText(g, b, x + bw / 2, top + 150, bw - 30, 26, 500);
+    if (c.flow && i < 2) {
+      g.fillStyle = C.accent;
+      g.font = `700 40px ${FONT}`;
+      g.fillText('→', x + bw + gap / 2, top + bh / 2 + 14);
+    }
+    g.textAlign = 'left';
+  });
+
+  // 맺음 문장 띠
+  g.fillStyle = C.band;
+  roundRect(g, L, by, W, bandH, 16);
+  g.fill();
+  g.fillStyle = C.bandFg;
+  g.font = `700 40px ${FONT}`;
+  lines.forEach((l, i) => g.fillText(l, L + 40, by + 76 + i * 58));
+
+  // 하단 물결 + 서명
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 2; i++) {
+    g.strokeStyle = i ? C.line : 'rgba(0,0,0,0.08)';
+    g.beginPath();
+    const y0 = h - 176 + i * 20;
+    g.moveTo(44, y0);
+    g.bezierCurveTo(w * 0.3, y0 - 40, w * 0.62, y0 + 34, w - 44, y0 - 18);
+    g.stroke();
+  }
+  g.fillStyle = C.title;
+  g.font = `900 40px ${FONT}`;
+  g.fillText('Rray HAIR', L, h - 96);
+  const mw = g.measureText('Rray HAIR').width;
+  g.font = `600 24px ${FONT}`;
+  g.fillStyle = C.muted;
+  g.fillText('알레이', L + mw + 14, h - 98);
+  g.textAlign = 'right';
+  g.fillText('극손상모 복구 특화매장', R, h - 98);
+  g.textAlign = 'center';
+}
+
 // ── 기본 이미지(프리셋) ──
 type Painter = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 
-const PRESETS: Record<string, { w: number; h: number; paint: Painter }> = {
+const PRESETS: Record<string, { w: number; h: number; paint: Painter; text?: string }> = {
+  // 카운터 뒤 복구 안내 포스터 2종(문구는 사용자 원문 그대로)
+  repairA: { w: 1200, h: 1800, paint: (g, w, h) => paintRepairPoster(g, w, h, REPAIR.A), text: repairText('A') },
+  repairB: { w: 1200, h: 1800, paint: (g, w, h) => paintRepairPoster(g, w, h, REPAIR.B), text: repairText('B') },
   // 데미지닥터: 딥레드 그라데이션 + 큰 타이틀
   damageDoctor: {
     w: 1024,
@@ -285,6 +461,7 @@ function paintDamageCharlang(g: CanvasRenderingContext2D, w: number, h: number) 
   fitText(g, 'Rray Cosmetics', w * 0.08, h * 0.93, w * 0.5, 36, 700);
 }
 
+
 const presetCache = new Map<string, THREE.CanvasTexture>();
 const painted: { t: THREE.CanvasTexture; g: CanvasRenderingContext2D; p: (typeof PRESETS)[string] }[] = [];
 
@@ -316,7 +493,7 @@ export function presetTexture(id: string): THREE.CanvasTexture {
   presetCache.set(id, t);
   painted.push({ t, g, p });
   // 폰트가 늦게 도착하면 다시 그린다
-  void ensureFont('DAMAGE DOCTOR 손상모 집중 케어 존 신제품 프로모션 지금 매장에서 체험하세요 데미지닥터 시술 체험 이벤트 진단 홈케어 키트').then(() => {
+  void Promise.all([300, 500, 600, 700, 800, 900].map((wt) => ensureFont(`DAMAGE DOCTOR 손상모 집중 케어 존 신제품 프로모션 지금 매장에서 체험하세요 데미지닥터 시술 체험 이벤트 진단 홈케어 키트${p.text ?? ''}`, wt))).then(() => {
     g.clearRect(0, 0, p.w, p.h);
     p.paint(g, p.w, p.h);
     t.needsUpdate = true;
@@ -351,6 +528,8 @@ export interface TextSpec {
   style: TextStyle;
   text: string;
   sub?: string;
+  /** 매장명 바로 옆 작은 글자 */
+  small?: string;
   bg: string;
   fg: string;
   aspect: number; // 가로/세로
@@ -448,11 +627,22 @@ function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: Te
       let size = h * (s.sub ? 0.36 : 0.42) * sc;
       const room = w * 0.9 - lw - pad * 2;
       g.font = `${styleWord}700 ${size}px ${family}`;
-      while (size > 8 && Math.max(g.measureText(text).width, s.sub ? g.measureText(s.sub).width * 0.55 : 0) > room) {
+      const small = s.small?.trim();
+      // 매장명 폭 + 옆 작은 글자 폭(매장명의 38% 크기)
+      const nameW = () => {
+        g.font = `${styleWord}700 ${size}px ${family}`;
+        const a = g.measureText(text).width;
+        if (!small) return a;
+        g.font = `600 ${size * 0.38}px ${FONT}`;
+        const b = g.measureText(small).width + size * 0.22;
+        g.font = `${styleWord}700 ${size}px ${family}`;
+        return a + b;
+      };
+      while (size > 8 && Math.max(nameW(), s.sub ? g.measureText(s.sub).width * 0.55 : 0) > room) {
         size -= 2;
         g.font = `${styleWord}700 ${size}px ${family}`;
       }
-      const tw = text ? g.measureText(text).width : 0;
+      const tw = text ? nameW() : 0;
       const total = lw + (text ? pad * 2 + tw : 0);
       const x0 = (w - total) / 2;
       g.drawImage(logo, x0, (h - lhh) / 2, lw, lhh);
@@ -461,7 +651,16 @@ function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: Te
         g.fillRect(x0 + lw + pad - 1, h * 0.28, 2, h * 0.44);
         g.globalAlpha = 1;
         g.textAlign = 'left';
-        g.fillText(text, x0 + lw + pad * 2, s.sub ? h * 0.44 : h * 0.53);
+        const ty = s.sub ? h * 0.44 : h * 0.53;
+        g.font = `${styleWord}700 ${size}px ${family}`;
+        g.fillText(text, x0 + lw + pad * 2, ty);
+        if (small) {
+          const mw = g.measureText(text).width;
+          g.font = `600 ${size * 0.38}px ${FONT}`;
+          g.globalAlpha = 0.85;
+          g.fillText(small, x0 + lw + pad * 2 + mw + size * 0.22, ty + size * 0.2);
+          g.globalAlpha = 1;
+        }
         if (s.sub) {
           g.globalAlpha = 0.8;
           g.font = `${styleWord}600 ${size * 0.5}px ${FONT}`;

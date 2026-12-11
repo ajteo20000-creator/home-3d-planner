@@ -24,7 +24,7 @@ export const PKG_REV = 3;
 /** 패키지별 디자인 버전(저장본에 같이 적어 둔다) */
 export const PKG_REVS = (): Record<string, number> => Object.fromEntries(PACKAGES.map((d) => [d.id, d.rev ?? 1]));
 
-/** 유리 시트지 2장: 출입문에서 먼 통창 두 칸에 하나씩 꽉 차게, 30% 비침 */
+/** 유리 시트지 2장: 출입문에서 먼 통창 두 칸에 하나씩 꽉 차게, 5% 비침(사용자 지정) */
 function glassSheets(s: Shop): Item[] {
   // 밖에서 보면 왼쪽부터 큰 통창 1~5번(문 옆부터) → 2번 BACKBONE, 4번 헤드스파 (사용자 배치)
   const big = glassPanes(s)
@@ -41,7 +41,7 @@ function glassSheets(s: Shop): Item[] {
       y: 0.05,
       size: { w: p.x1 - p.x0, d: 0.01, h: gt - 0.1 },
       image: i === 0 ? brandOr('poster-backbone-glass.jpg', BACKBONE()) : brandOr('poster-healing-head-spa-glass.jpg', HEALING()),
-      see: 0.3,
+      see: 0.05,
     }),
   );
 }
@@ -55,7 +55,7 @@ const shopName = () => {
 export const PACKAGES: PackageDef[] = [
   {
     id: 'facade',
-    rev: 4,
+    rev: 5,
     name: '외관·간판',
     desc: '로고 간판 · 돌출 간판 · 유리 시트지 · X배너',
     items: (s) => [

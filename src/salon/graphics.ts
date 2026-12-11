@@ -615,6 +615,37 @@ function paintTextInner(g: CanvasRenderingContext2D, w: number, h: number, s: Te
       const ly = text ? h * 0.1 + (boxH - lh) / 2 : (h - lh) / 2;
       g.drawImage(logo, (w - lw) / 2, ly, lw, lh);
       if (text) fitText(g, text, w / 2, h * 0.8, w * 0.86, h * 0.22, 800);
+    } else if (logo && !s.text.trim() && (s.sub || s.small)) {
+      // 워드마크(로고 이미지 = 매장명) + 옆 작은 글자 + 아래 서브 문구
+      const sc = s.logoScale ?? 1;
+      const small = s.small?.trim();
+      let lh = h * (s.sub ? 0.66 : 0.76) * sc;
+      let lw = (logo.width / logo.height) * lh;
+      const smallSize = lh * 0.17;
+      g.font = `600 ${smallSize}px ${FONT}`;
+      const smW = small ? g.measureText(small).width + smallSize * 0.6 : 0;
+      const k = Math.min(1, (w * 0.84) / (lw + smW));
+      lh *= k;
+      lw *= k;
+      const top = s.sub ? h * 0.04 : (h - lh) / 2;
+      const x0 = (w - lw - smW * k) / 2;
+      g.drawImage(logo, x0, top, lw, lh);
+      g.textAlign = 'left';
+      if (small) {
+        g.font = `600 ${smallSize * k}px ${FONT}`;
+        g.globalAlpha = 0.85;
+        const bl = g.textBaseline;
+        g.textBaseline = 'alphabetic';
+        g.fillText(small, x0 + lw + smallSize * 0.6 * k, top + lh * 0.82);
+        g.textBaseline = bl;
+        g.globalAlpha = 1;
+      }
+      g.textAlign = 'center';
+      if (s.sub) {
+        g.globalAlpha = 0.85;
+        fitText(g, s.sub, w / 2, h * 0.9, w * 0.8, h * 0.15, 600);
+        g.globalAlpha = 1;
+      }
     } else if (logo) {
       // [로고] | 매장명  (보내 주신 포스터처럼)
       const lw0 = logo.width, lh0 = logo.height;

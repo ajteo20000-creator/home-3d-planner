@@ -221,6 +221,8 @@ export function damageDoctorZone(shop: Shop, cz = shop.d * 0.45): Item[] {
 export const HEALING = () => brandOr('poster-healing-head-spa.jpg', 'preset:healingSpa');
 export const BACKBONE = () => brandOr('poster-backbone.jpg', 'preset:backbone');
 export const LOGO = () => brandOr('logo-rray.png', undefined);
+/** 'Rray Hair' 워드마크(로고의 글자로 Hair까지 조합한 이미지) — 없으면 undefined */
+export const LOGO_HAIR = () => brandOr('logo-rray-hair.png', undefined);
 
 /** 힐링헤드스파 세트: 안쪽 벽 모서리(x=0 쪽)에 파티션으로 나눈 방 + 베드 2 + 따뜻한 조명 */
 export function healingSpaZone(shop: Shop, rw = Math.min(4.6, shop.w * 0.52), rd = Math.min(3.4, shop.d * 0.3)): Item[] {

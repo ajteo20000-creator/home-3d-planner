@@ -5,7 +5,31 @@ import { isSoft, mountOf, type Item, type Shop, type Wall } from './data';
 export const T = 0.15; // 벽 두께
 export const GRID = 0.05;
 export const glassTop = (s: Shop) => Math.min(s.h - 0.25, 2.4); // 유리 위쪽 = 간판 띠 시작
-export const FASCIA_EXTRA = 0.6; // 간판 띠가 천장보다 위로 더 올라간 높이
+export const FASCIA_EXTRA = 0.6;
+/** 앞 통유리 창틀(세로 프레임) x 위치: 문 양옆 + 큰 유리면은 1.5m 안쪽으로 나눔 */
+export function mullionXs(s: Shop): number[] {
+  const d0 = s.doorX - s.doorW / 2, d1 = s.doorX + s.doorW / 2;
+  const xs = [0, d0, d1, s.w];
+  const out: number[] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    const a = xs[i], b = xs[i + 1];
+    const n = Math.max(1, Math.round((b - a) / 1.5));
+    for (let k = 0; k <= n; k++) out.push(a + ((b - a) * k) / n);
+  }
+  return [...new Set(out.map((v) => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+}
+/** 통창 한 칸씩(문 제외): 창틀 안쪽 x0~x1 */
+export function glassPanes(s: Shop): { x0: number; x1: number }[] {
+  const xs = mullionXs(s);
+  const d0 = s.doorX - s.doorW / 2, d1 = s.doorX + s.doorW / 2;
+  const out: { x0: number; x1: number }[] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    const a = xs[i], b = xs[i + 1];
+    if (a >= d0 - 0.001 && b <= d1 + 0.001) continue;
+    out.push({ x0: a + 0.025, x1: b - 0.025 });
+  }
+  return out;
+} // 간판 띠가 천장보다 위로 더 올라간 높이
 
 export const fp = (it: Pick<Item, 'x' | 'z' | 'size' | 'rot'>): Footprint => ({ x: it.x, z: it.z, w: it.size.w, d: it.size.d, rot: it.rot });
 

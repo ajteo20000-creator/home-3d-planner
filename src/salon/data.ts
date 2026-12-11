@@ -42,6 +42,8 @@ export interface Item {
   color: string; // 본체(간판·존은 바탕색)
   color2?: string; // 의자 등 보조색
   image?: string; // dataURL 또는 'preset:<id>'
+  /** 시트지 비침 정도 0~0.9 (0 = 안 비침, 0.3 = 30% 비침) */
+  see?: number;
   logo?: string; // 간판 로고(투명 PNG dataURL) — 글자 왼쪽에 붙는다
   text?: string;
   sub?: string;
@@ -91,6 +93,8 @@ export interface Project {
   mood?: import('./mood').MoodId;
   /** 저장할 때의 패키지 디자인 버전(바뀌면 켜 둔 패키지를 새 디자인으로 다시 세팅) */
   pkgRev?: number;
+  /** 패키지별 디자인 버전(바뀐 패키지만 다시 세팅) */
+  pkgRevs?: Record<string, number>;
 }
 
 export interface CatalogEntry {

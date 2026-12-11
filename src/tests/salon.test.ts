@@ -175,3 +175,20 @@ describe('브랜드 톤', () => {
     expect(moodItem({ ...zone, color: '#123456' }, MOODS.charlang).color).toBe('#123456');
   });
 });
+
+describe('유리 시트지', () => {
+  it('외관 패키지 시트지 2장은 통창 한 칸씩 꽉 차고 30% 비침', async () => {
+    const { defaultProject } = await import('../salon/data');
+    const { setPkg } = await import('../salon/packages');
+    const { glassPanes } = await import('../salon/place');
+    const p = setPkg(defaultProject(), 'facade', true);
+    const sheets = p.items.filter((i) => i.kind === 'sheet' && i.pkg === 'facade');
+    const panes = glassPanes(p.shop);
+    expect(sheets).toHaveLength(2);
+    sheets.forEach((s, i) => {
+      expect(s.x).toBeCloseTo((panes[i].x0 + panes[i].x1) / 2, 3);
+      expect(s.size.w).toBeCloseTo(panes[i].x1 - panes[i].x0, 3);
+      expect(s.see).toBe(0.3);
+    });
+  });
+});

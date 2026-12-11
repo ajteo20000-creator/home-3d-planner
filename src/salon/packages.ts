@@ -1,7 +1,7 @@
 // Rray 패키지: 버튼 하나로 매장에 브랜딩 묶음을 넣고 빼기 + 발표 모드 단계
 import { BACKBONE, BRAND, damageDoctorZone, healingSpaZone, HEALING, LOGO, LOGO_HAIR, makeItem, PLAIN_FASCIA, type Item, type PkgId, type Project, type Shop, type Spot } from './data';
 import { brandOr } from './brand';
-import { place } from './place';
+import { glassPanes, glassTop, place } from './place';
 
 export interface PackageDef {
   id: PkgId;
@@ -12,6 +12,8 @@ export interface PackageDef {
   /** 기존 물건 손보기(예: 카운터 앞면 로고) */
   patch?: (items: Item[], on: boolean) => Item[];
   shop?: { on: Partial<Shop>; off: Partial<Shop> };
+  /** 디자인을 바꾸면 올린다 → 저장된 매장에서 이 패키지만 새 디자인으로 다시 세팅 */
+  rev?: number;
 }
 
 /** 기본(패키지가 아닌) 카운터 */
@@ -19,6 +21,25 @@ const baseCounter = (items: Item[]) => items.find((i) => i.kind === 'counter' &&
 
 /** 패키지 디자인을 바꾸면 올린다 → 저장된 매장도 열 때 새 디자인으로 바뀜 */
 export const PKG_REV = 3;
+/** 패키지별 디자인 버전(저장본에 같이 적어 둔다) */
+export const PKG_REVS = (): Record<string, number> => Object.fromEntries(PACKAGES.map((d) => [d.id, d.rev ?? 1]));
+
+/** 유리 시트지 2장: 출입문에서 먼 통창 두 칸에 하나씩 꽉 차게, 30% 비침 */
+function glassSheets(s: Shop): Item[] {
+  const panes = glassPanes(s).filter((p) => p.x1 < s.doorX).slice(0, 2);
+  const gt = glassTop(s);
+  return panes.map((p, i) =>
+    makeItem('sheet', {
+      name: i === 0 ? '유리 시트지 BACKBONE' : '유리 시트지 헤드스파',
+      x: (p.x0 + p.x1) / 2,
+      z: 0.005,
+      y: 0.05,
+      size: { w: p.x1 - p.x0, d: 0.01, h: gt - 0.1 },
+      image: i === 0 ? BACKBONE() : HEALING(),
+      see: 0.3,
+    }),
+  );
+}
 
 /** 간판 매장명: 'Rray Hair' 워드마크 이미지(로고 글꼴 그대로). 없으면 로고 + 글자 */
 const shopName = () => {
@@ -29,13 +50,13 @@ const shopName = () => {
 export const PACKAGES: PackageDef[] = [
   {
     id: 'facade',
+    rev: 2,
     name: '외관·간판',
     desc: '로고 간판 · 돌출 간판 · 유리 시트지 · X배너',
     items: (s) => [
       makeItem('sign', { x: s.w / 2, size: { w: Math.min(4.2, s.w * 0.6), d: 0.15, h: 0.7 }, color: '#ffffff', textColor: '#1d1e20', small: '알레이', sub: '극손상모 복구 특화매장', ...shopName() }),
       makeItem('projSign', { x: 0.35, color: '#ffffff', textColor: '#1d1e20', ...shopName() }),
-      makeItem('sheet', { name: '유리 시트지 BACKBONE', x: 1.0, z: 0.005, y: 0.25, size: { w: 1.1, d: 0.01, h: 1.55 }, image: BACKBONE() }),
-      makeItem('sheet', { name: '유리 시트지 헤드스파', x: 2.3, z: 0.005, y: 0.25, size: { w: 1.1, d: 0.01, h: 1.55 }, image: HEALING() }),
+      ...glassSheets(s),
       makeItem('xbanner', { name: '입구 X배너', x: Math.max(0.6, s.doorX - s.doorW / 2 - 0.6), z: 0.7, rot: 180, image: BACKBONE() }),
     ],
     shop: { on: { fascia: BRAND.deep }, off: { fascia: PLAIN_FASCIA } },

@@ -273,7 +273,7 @@ function Sheet({ it, w, h }: P) {
   return (
     <mesh position={[0, h / 2, glass ? -0.002 : 0.002]} rotation={[0, glass ? Math.PI : 0, 0]} receiveShadow>
       <planeGeometry args={[w, h]} />
-      <meshStandardMaterial map={tex ?? undefined} color={tex ? '#ffffff' : it.color} roughness={0.7} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} />
+      <meshStandardMaterial map={tex ?? undefined} color={tex ? '#ffffff' : it.color} roughness={0.7} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} transparent={(it.see ?? 0) > 0} opacity={1 - (it.see ?? 0)} depthWrite={!((it.see ?? 0) > 0)} />
     </mesh>
   );
 }

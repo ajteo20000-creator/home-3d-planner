@@ -391,6 +391,24 @@ export function Inspector() {
         )}
       </Section>
       {hasImage(it.kind) && <ImagePicker it={it} />}
+      {it.kind === 'sheet' && (
+        <Section title="비침 정도 (반투명 시트지)">
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={Math.round((it.see ?? 0) * 100)}
+              onChange={(ev) => update(it.id, { see: Number(ev.target.value) / 100 })}
+              className="flex-1 accent-[var(--accent)]"
+              data-testid="sheet-see"
+            />
+            <span className="w-12 text-right tabular-nums">{Math.round((it.see ?? 0) * 100)}%</span>
+          </label>
+          <p className="text-xs text-[var(--muted)]">0% = 안 비침 · 30% = 안이 살짝 보임 · 60% 이상 = 많이 비침</p>
+        </Section>
+      )}
       {hasLogo(it.kind) && <LogoPicker it={it} />}
       {hasText(it.kind) && (
         <Section title="글자">

@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { getFloorTexture } from '../scene/materials';
 import { mountOf, type Item, type Shop, type Wall } from './data';
 import { ItemModel } from './models';
-import { baseY, checks, FASCIA_EXTRA, glassTop, T, wallOf } from './place';
+import { baseY, checks, FASCIA_EXTRA, glassTop, mullionXs, T, wallOf } from './place';
 import { beginDrag, dragTo, endDrag, useSalon, type CameraPreset } from './store';
 import { presentView, tourSteps } from './packages';
 import { appearAt, useFly, usePresent } from './present';
@@ -131,17 +131,7 @@ function Facade({ shop, night }: { shop: Shop; night: boolean }) {
   const top = H + FASCIA_EXTRA;
   const d0 = shop.doorX - shop.doorW / 2, d1 = shop.doorX + shop.doorW / 2;
   const frame = '#2a2b2d';
-  const mullions = useMemo(() => {
-    const xs = [0, d0, d1, W];
-    // 큰 유리면은 1.5m 안쪽으로 나눈다
-    const out: number[] = [];
-    for (let i = 0; i < xs.length - 1; i++) {
-      const a = xs[i], b = xs[i + 1];
-      const n = Math.max(1, Math.round((b - a) / 1.5));
-      for (let k = 0; k <= n; k++) out.push(a + ((b - a) * k) / n);
-    }
-    return [...new Set(out.map((v) => Math.round(v * 1000) / 1000))];
-  }, [d0, d1, W]);
+  const mullions = useMemo(() => mullionXs(shop), [shop]);
   const glass = <meshPhysicalMaterial color="#cfe3ea" transparent opacity={night ? 0.08 : 0.18} roughness={0.05} metalness={0} depthWrite={false} side={THREE.DoubleSide} />;
   return (
     <group>

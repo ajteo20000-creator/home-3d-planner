@@ -183,7 +183,8 @@ describe('유리 시트지', () => {
     const { glassPanes } = await import('../salon/place');
     const p = setPkg(defaultProject(), 'facade', true);
     const sheets = p.items.filter((i) => i.kind === 'sheet' && i.pkg === 'facade');
-    const panes = glassPanes(p.shop);
+    const big = glassPanes(p.shop).filter((q) => q.x1 < p.shop.doorX).sort((a, b) => b.x0 - a.x0);
+    const panes = [big[1], big[3]];
     expect(sheets).toHaveLength(2);
     sheets.forEach((s, i) => {
       expect(s.x).toBeCloseTo((panes[i].x0 + panes[i].x1) / 2, 3);

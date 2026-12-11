@@ -26,17 +26,21 @@ export const PKG_REVS = (): Record<string, number> => Object.fromEntries(PACKAGE
 
 /** 유리 시트지 2장: 출입문에서 먼 통창 두 칸에 하나씩 꽉 차게, 30% 비침 */
 function glassSheets(s: Shop): Item[] {
-  const panes = glassPanes(s).filter((p) => p.x1 < s.doorX).slice(0, 2);
+  // 밖에서 보면 왼쪽부터 큰 통창 1~5번(문 옆부터) → 2번 BACKBONE, 4번 헤드스파 (사용자 배치)
+  const big = glassPanes(s)
+    .filter((p) => p.x1 < s.doorX)
+    .sort((a, b) => b.x0 - a.x0);
+  const pick = big.length >= 4 ? [big[1], big[3]] : big.slice(0, 2);
+  const panes = pick.filter(Boolean);
   const gt = glassTop(s);
   return panes.map((p, i) =>
     makeItem('sheet', {
-      // 밖에서 보면 x=0 쪽이 오른쪽 → 오른쪽 칸 헤드스파, 왼쪽 칸 BACKBONE
-      name: i === 0 ? '유리 시트지 헤드스파' : '유리 시트지 BACKBONE',
+      name: i === 0 ? '유리 시트지 BACKBONE' : '유리 시트지 헤드스파',
       x: (p.x0 + p.x1) / 2,
       z: 0.005,
       y: 0.05,
       size: { w: p.x1 - p.x0, d: 0.01, h: gt - 0.1 },
-      image: i === 0 ? brandOr('poster-healing-head-spa-glass.jpg', HEALING()) : brandOr('poster-backbone-glass.jpg', BACKBONE()),
+      image: i === 0 ? brandOr('poster-backbone-glass.jpg', BACKBONE()) : brandOr('poster-healing-head-spa-glass.jpg', HEALING()),
       see: 0.3,
     }),
   );
@@ -51,7 +55,7 @@ const shopName = () => {
 export const PACKAGES: PackageDef[] = [
   {
     id: 'facade',
-    rev: 3,
+    rev: 4,
     name: '외관·간판',
     desc: '로고 간판 · 돌출 간판 · 유리 시트지 · X배너',
     items: (s) => [

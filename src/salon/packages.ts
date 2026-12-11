@@ -30,12 +30,13 @@ function glassSheets(s: Shop): Item[] {
   const gt = glassTop(s);
   return panes.map((p, i) =>
     makeItem('sheet', {
-      name: i === 0 ? '유리 시트지 BACKBONE' : '유리 시트지 헤드스파',
+      // 밖에서 보면 x=0 쪽이 오른쪽 → 오른쪽 칸 헤드스파, 왼쪽 칸 BACKBONE
+      name: i === 0 ? '유리 시트지 헤드스파' : '유리 시트지 BACKBONE',
       x: (p.x0 + p.x1) / 2,
       z: 0.005,
       y: 0.05,
       size: { w: p.x1 - p.x0, d: 0.01, h: gt - 0.1 },
-      image: i === 0 ? BACKBONE() : HEALING(),
+      image: i === 0 ? brandOr('poster-healing-head-spa-glass.jpg', HEALING()) : brandOr('poster-backbone-glass.jpg', BACKBONE()),
       see: 0.3,
     }),
   );
@@ -50,7 +51,7 @@ const shopName = () => {
 export const PACKAGES: PackageDef[] = [
   {
     id: 'facade',
-    rev: 2,
+    rev: 3,
     name: '외관·간판',
     desc: '로고 간판 · 돌출 간판 · 유리 시트지 · X배너',
     items: (s) => [

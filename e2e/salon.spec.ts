@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `screenshots/salon/${test.info().project.name}-${name}.png` });
 const isMobile = () => test.info().project.name === 'mobile';
-const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('salon3d:v2') || '{}').project);
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('salon3d:v2') || '{}').project ?? { items: [] }); // 아직 저장 전이면 빈 매장
 
 function watchErrors(page: Page) {
   const errors: string[] = [];

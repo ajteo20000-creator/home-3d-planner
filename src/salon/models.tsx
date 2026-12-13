@@ -325,16 +325,12 @@ function Cube({ it, w, h, night }: P) {
       <B w={c * 0.9} d={c * 0.9} y0={0} y1={0.012} color={it.color} r={0.5} m={0.3} />
       <B w={0.14} d={0.14} y0={0.012} y1={poleH} color={it.color} r={0.5} m={0.3} />
       <B w={c} d={c} y0={poleH} y1={h} color="#0b0b0c" r={0.4} />
-      {/* 4면 + 윗면 영상 */}
+      {/* 옆 4면만 영상(윗면은 검은 몸체 그대로) */}
       {[0, 1, 2, 3].map((i) => (
         <group key={i} rotation={[0, (i * Math.PI) / 2, 0]}>
           <Screen tex={tex} w={c - 0.006} h={c - 0.006} z={c / 2 + 0.001} y={poleH + c / 2} bright={bright} />
         </group>
       ))}
-      <mesh position={[0, h + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[c - 0.006, c - 0.006]} />
-        <meshBasicMaterial map={tex ?? undefined} color={new THREE.Color(bright, bright, bright)} toneMapped={false} />
-      </mesh>
     </group>
   );
 }

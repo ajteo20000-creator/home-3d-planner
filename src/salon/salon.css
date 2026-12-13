@@ -41,3 +41,11 @@
   0% { transform: translate(-50%, -6px) scale(0.85); opacity: 0; }
   100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
 }
+
+/* 세팅 확인 카드: 크게 떠오르는 효과 */
+.pkg-ask { animation: pkgAskFade 0.25s ease-out; }
+.pkg-ask-card { animation: pkgAskPop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.pkg-ask-go { animation: pkgAskPulse 1.6s ease-in-out 0.5s infinite; }
+@keyframes pkgAskFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pkgAskPop { from { opacity: 0; transform: scale(0.6) translateY(30px); } to { opacity: 1; transform: none; } }
+@keyframes pkgAskPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }

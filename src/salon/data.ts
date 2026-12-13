@@ -18,6 +18,7 @@ export type Kind =
   | 'poster'
   | 'sheet'
   | 'ledPanel'
+  | 'ledStand'
   | 'neon'
   | 'wallShelf'
   | 'rail'
@@ -130,6 +131,7 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'wallShelf', name: '벽 선반 + 제품', category: '홍보물', cm: [100, 25, 4], mount: 'wall', desc: '제품 진열 선반', defaults: { color: '#f2f0ec', y: 1.3 } },
 
   { kind: 'cube', name: '큐브 LED', category: 'LED·조명', cm: [60, 60, 170], mount: 'floor', desc: '4면 영상 큐브 + 스탠드', defaults: { color: '#1d1e20', image: 'preset:landscape', on: true } },
+  { kind: 'ledStand', name: '가로 LED (스탠드)', category: 'LED·조명', cm: [128, 40, 140], mount: 'floor', desc: '1280×480 가로형 화면 + 다리', defaults: { color: '#1d1e20', image: 'preset:promo', on: true } },
   { kind: 'ledPanel', name: 'LED 전광판', category: 'LED·조명', cm: [120, 6, 70], mount: 'wall', desc: '벽걸이 영상 패널', defaults: { color: '#111214', image: 'preset:promo', on: true, y: 1.5 } },
   { kind: 'neon', name: '네온 사인', category: 'LED·조명', cm: [110, 4, 28], mount: 'wall', desc: '글자 네온', defaults: { color: '#ffffff', text: 'DAMAGE DOCTOR', textColor: '#ff2d55', on: true, y: 2.1 } },
   { kind: 'rail', name: '레일 조명', category: 'LED·조명', cm: [200, 6, 12], mount: 'ceiling', desc: '천장 레일 + 스팟 3개', defaults: { color: '#1d1e20', on: true, lightColor: '#fff1d6' } },
@@ -147,15 +149,15 @@ export const entryOf = (kind: Kind) => CATALOG.find((c) => c.kind === kind)!;
 export const mountOf = (kind: Kind): Mount => entryOf(kind).mount;
 /** 겹쳐도 되는 것(바닥 표시·시트지) */
 export const isSoft = (kind: Kind) => kind === 'zone' || kind === 'sheet';
-export const hasImage = (kind: Kind) => ['poster', 'sheet', 'xbanner', 'cube', 'ledPanel', 'sign', 'projSign', 'zone', 'counter', 'partition', 'logoWall'].includes(kind);
+export const hasImage = (kind: Kind) => ['poster', 'sheet', 'xbanner', 'cube', 'ledPanel', 'ledStand', 'sign', 'projSign', 'zone', 'counter', 'partition', 'logoWall'].includes(kind);
 /** 로고를 올릴 수 있는 것 */
 export const hasLogo = (kind: Kind) => ['sign', 'projSign', 'counter', 'partition', 'logoWall'].includes(kind);
 export const hasText = (kind: Kind) => ['neon', 'sign', 'projSign', 'zone', 'partition', 'logoWall'].includes(kind);
 /** 글자체를 고를 수 있는 것 */
 export const hasFont = (kind: Kind) => ['neon', 'sign', 'partition', 'logoWall'].includes(kind);
 /** 홍보·브랜딩 요소(발표 모드 '전/후 비교'에서 숨김) */
-export const isPromo = (kind: Kind) => ['sheet', 'poster', 'xbanner', 'cube', 'ledPanel', 'neon', 'sign', 'projSign', 'zone', 'logoWall', 'wallShelf'].includes(kind);
-export const isLight = (kind: Kind) => ['station', 'cube', 'ledPanel', 'neon', 'rail', 'ledLine', 'pendant', 'sign', 'projSign', 'logoWall'].includes(kind);
+export const isPromo = (kind: Kind) => ['sheet', 'poster', 'xbanner', 'cube', 'ledPanel', 'ledStand', 'neon', 'sign', 'projSign', 'zone', 'logoWall', 'wallShelf'].includes(kind);
+export const isLight = (kind: Kind) => ['station', 'cube', 'ledPanel', 'ledStand', 'neon', 'rail', 'ledLine', 'pendant', 'sign', 'projSign', 'logoWall'].includes(kind);
 
 export const IMAGE_PRESETS: { id: string; name: string }[] = [
   { id: 'damageDoctor', name: '데미지닥터' },
@@ -210,15 +212,21 @@ const baseShop = (w: number, d: number, h: number): Shop => ({
 export function damageDoctorZone(shop: Shop, cz = shop.d * 0.45): Item[] {
   const W = shop.w;
   const zw = Math.min(2.4, W * 0.3), zd = Math.min(3.0, shop.d * 0.3);
-  const gw = Math.min(2.1, zd - 0.9); // 벽 그래픽 폭
-  const gz = cz + zd / 2 - 0.25 - gw / 2; // 그래픽은 존 안쪽(+z)으로 붙인다
+  // 존 앞쪽(입구 쪽 30%)은 비우고, 그 바로 뒤 한 줄에 LED 2대가 입구를 바라본다
+  const front = cz - zd / 2 + zd * 0.36;
+  // 벽 그래픽은 LED 뒤쪽(안쪽) 벽에 — LED가 가리지 않게
+  const gw = Math.min(1.6, zd - 1.3);
+  const gz = cz + zd / 2 - 0.2 - gw / 2;
   return [
     makeItem('zone', { name: '데미지닥터 존', x: W - zw / 2, z: cz, rot: 180, size: { w: zw, d: zd, h: 0.01 } }),
-    makeItem('sheet', { name: '존 벽 그래픽', x: W - 0.005, z: gz, rot: 270, y: 0.15, size: { w: gw, d: 0.01, h: Math.min(1.85, gw * 0.9) } }),
+    makeItem('sheet', { name: '존 벽 그래픽', x: W - 0.005, z: gz, rot: 270, y: 0.15, size: { w: gw, d: 0.01, h: Math.min(1.85, gw * 1.1) } }),
     makeItem('neon', { name: '존 네온', x: W - 0.02, z: gz, rot: 270, y: Math.min(shop.h - 0.4, 2.15) }),
     makeItem('display', { name: '존 진열장', x: W - 0.175, z: cz + zd / 2 + 0.5, rot: 270, color: '#1d1e20' }),
-    makeItem('cube', { name: '큐브 LED', x: W - zw + 0.45, z: cz + zd / 2 - 0.4, image: brandOr('product-damage-doctor.jpg', 'preset:damageDoctor') }),
-    makeItem('rail', { name: '존 레일 조명', x: W - 1.0, z: gz, rot: 90, size: { w: Math.min(1.8, gw), d: 0.06, h: 0.12 } }),
+    // 가로 LED 128×48cm(1280×480 영상) — 큐브 옆(통로 쪽)에서 입구를 바라봄
+    makeItem('ledStand', { name: '가로 LED · 녹탄머리 복구전문', x: W - 1.55, z: front, rot: 180, image: brandOr('video-wide-repair.mp4', brandOr('product-damage-doctor.jpg', 'preset:damageDoctor')) }),
+    // 큐브 LED — 벽 쪽 앞줄, DD 제품 영상
+    makeItem('cube', { name: '큐브 LED · DD 제품', x: W - 0.45, z: front, image: brandOr('video-cube-dd.mp4', brandOr('product-damage-doctor.jpg', 'preset:damageDoctor')) }),
+    makeItem('rail', { name: '존 레일 조명', x: W - 1.0, z: gz, rot: 90, size: { w: Math.min(1.8, gw + 0.4), d: 0.06, h: 0.12 } }),
   ];
 }
 

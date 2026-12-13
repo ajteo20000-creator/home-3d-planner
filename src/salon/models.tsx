@@ -351,6 +351,29 @@ function LedPanel({ it, w, d, h, night }: P) {
   );
 }
 
+/** 가로 LED 스탠드: 128×48cm 화면(1280×480 영상) + 두 다리 */
+function LedStand({ it, w, d, h, night }: P) {
+  const sh = Math.min(h * 0.5, w * (48 / 128)); // 화면 높이(가로:세로 = 1280:480)
+  const y0 = h - sh;
+  const tex = useCoverTexture(it.image, (w - 0.02) / (sh - 0.02));
+  const on = it.on !== false;
+  const legX = w * 0.32;
+  return (
+    <group>
+      {[-legX, legX].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <B w={0.06} d={d} y0={0} y1={0.03} color={it.color} r={0.5} m={0.3} />
+          <B w={0.04} d={0.04} y0={0.03} y1={y0 + 0.05} color={it.color} r={0.5} m={0.3} />
+        </group>
+      ))}
+      <group position={[0, 0, 0]}>
+        <B w={w} d={0.05} y0={y0} y1={h} color="#0b0b0c" r={0.4} />
+        <Screen tex={tex} w={w - 0.02} h={sh - 0.02} z={0.026} y={y0 + sh / 2} bright={on ? (night ? 1.1 : 1) : 0.06} />
+      </group>
+    </group>
+  );
+}
+
 function Neon({ it, w, d, h, night }: P) {
   const on = it.on !== false;
   const tex = useMemo(() => textTexture({ style: 'neon', text: it.text || ' ', bg: 'transparent', fg: it.textColor ?? '#ff2d55', aspect: w / h, font: it.font }), [it.text, it.textColor, w, h, it.font]);
@@ -584,6 +607,7 @@ const MODELS: Record<Item['kind'], (p: P) => ReactNode> = {
   wallShelf: WallShelf,
   cube: Cube,
   ledPanel: LedPanel,
+  ledStand: LedStand,
   neon: Neon,
   rail: Rail,
   ledLine: LedLine,

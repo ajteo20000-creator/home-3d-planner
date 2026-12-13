@@ -103,8 +103,9 @@ export const PACKAGES: PackageDef[] = [
   },
   {
     id: 'damage',
+    rev: 2,
     name: '데미지닥터 존',
-    desc: '벽 그래픽 · 네온 · 큐브 LED · 진열장 · 레일 조명',
+    desc: '큐브 LED · 가로 LED(영상) · 벽 그래픽 · 네온 · 진열장 · 레일 조명',
     items: (s) => damageDoctorZone(s, s.d * 0.575),
   },
   {
@@ -168,7 +169,7 @@ export function tourSteps(shop: Shop): Spot[] {
     { pkg: 'facade', title: '외관 · 간판', caption: '로고 간판 · 돌출 간판 · 유리 시트지 — 지나가는 고객에게 첫인상부터 Rray를', view: 'front' },
     { pkg: 'counter', title: '입구 · 카운터', caption: '카운터 뒤 복구 안내 포스터 2장 — 상담 전에 매장의 전문성을 먼저 보여 줍니다', pos: [W * 0.3, 1.65, Math.min(0.9, D * 0.1)], target: [W - 0.2, 1.3, cz] },
     { pkg: 'launch', title: '신제품 런칭 존', caption: 'Shining CC 큐브 LED · BB 제품 X배너 · 진열장으로 신제품과 BACKBONE 시술을 한눈에 보여 드립니다', pos: [W * 0.21, 1.75, D * 0.133], target: [W / 2 + 0.2, 1.0, D * 0.4] },
-    { pkg: 'damage', title: '데미지닥터 존', caption: '벽 그래픽 · 네온 · 레일 조명 — 손상모 케어 상담이 자연스럽게', pos: [W * 0.67, 1.7, D * 0.31], target: [W - 0.3, 1.25, D * 0.575] },
+    { pkg: 'damage', title: '데미지닥터 존', caption: '큐브 LED와 가로 LED에 DD 영상이 돌아가는 손상모 케어 존', pos: [W - 2.6, 1.75, D * 0.575 - 3.6], target: [W - 1.0, 1.05, D * 0.575 + 0.3] },
     { pkg: 'spa', title: 'Healing Head Spa', caption: '파티션으로 나눈 조용한 헤드스파 공간 · 따뜻한 조명과 Rray 연구소 감성', pos: [rw * 0.78, H + 0.9, Math.max(0.6, D - 6.6)], target: [rw * 0.5, 0.7, D - 1.8] },
     { title: 'Rray 특화매장 완성', caption: 'Rray가 특화매장 인테리어를 3D로 먼저 보여 드리고 함께 완성합니다', view: 'overview' },
   ];

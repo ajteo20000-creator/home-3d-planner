@@ -92,6 +92,7 @@ test('사진 붙이기·간판 문구 바꾸기·존 세트', async ({ page }) =
   await fresh(page);
   await openPanel(page, 'add');
   await page.getByTestId('cat-pkg-facade').click();
+  await page.getByTestId('pkg-confirm').click(); // 발표용 확인 카드 → 한 번 더 눌러 세팅
   await expect.poll(async () => (await saved(page)).items.some((i: { kind: string }) => i.kind === 'sign')).toBe(true);
   await page.getByTestId('add-ledPanel').click();
   await page.getByTestId('image-file').setInputFiles('e2e/fixtures/armchair.jpg');
@@ -122,7 +123,8 @@ test('사진 붙이기·간판 문구 바꾸기·존 세트', async ({ page }) =
   await openPanel(page, 'add');
   const n = (await saved(page)).items.length;
   await page.getByTestId('cat-pkg-damage').click();
-  await expect.poll(async () => (await saved(page)).items.length).toBe(n + 6);
+  await page.getByTestId('pkg-confirm').click(); // 발표용 확인 카드 → 한 번 더 눌러 세팅
+  await expect.poll(async () => (await saved(page)).items.length).toBe(n + 7);
   if (isMobile()) await page.getByRole('button', { name: '닫기' }).click();
   await page.getByTestId('cam-front').click();
   await page.waitForTimeout(2000);
@@ -149,19 +151,24 @@ test('매장 설정: 1인샵 템플릿 + 크기 변경', async ({ page }) => {
 });
 
 test('런칭쇼: 패키지 버튼 세팅 · 걸어보기(벽에 액자) · 발표 모드 단계별 업그레이드', async ({ page }) => {
+  test.setTimeout(150_000); // LED 영상이 돌면 헤드리스(소프트웨어 렌더링)가 느려진다
   const errors = watchErrors(page);
   await fresh(page);
   const count = () => page.evaluate(() => (window as unknown as { __salonStore: { getState: () => { project: { items: unknown[] } } } }).__salonStore.getState().project.items.length);
   const n0 = await count();
   await shot(page, '9-plain');
-  // 패키지 버튼: 누르면 세팅, 다시 누르면 빠짐
+  // 패키지 버튼: 누르면 확인 카드 → 한 번 더 누르면 세팅, 다시 누르면 빠짐
   await page.getByTestId('pkg-spa').click();
+  await expect(page.getByTestId('pkg-ask')).toBeVisible();
+  await shot(page, '9-pkg-ask');
+  await page.getByTestId('pkg-confirm').click(); // 발표용 확인 카드 → 한 번 더 눌러 세팅
   await expect.poll(count).toBeGreaterThan(n0 + 5);
   await page.waitForTimeout(2500);
   await shot(page, '9-pkg-spa');
   await page.getByTestId('pkg-spa').click();
   await expect.poll(count).toBe(n0);
   await page.getByTestId('pkg-all').click();
+  await page.getByTestId('pkg-confirm').click(); // 발표용 확인 카드 → 한 번 더 눌러 세팅
   await expect.poll(count).toBeGreaterThan(n0 + 20);
   await page.waitForTimeout(2500);
   await shot(page, '9-pkg-all');

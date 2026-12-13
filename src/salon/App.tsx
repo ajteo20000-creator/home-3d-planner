@@ -311,8 +311,7 @@ function CameraBar() {
 /** Rray 패키지 버튼: 누르면 그 자리에 딱 세팅(다시 누르면 빠짐) */
 function PackageBar({ mobile }: { mobile: boolean }) {
   const items = useSalon((s) => s.project.items);
-  const toggle = useSalon((s) => s.togglePkg);
-  const setAll = useSalon((s) => s.setAllPkgs);
+  const toggle = useSalon((s) => s.pressPkg);
   const all = PACKAGES.every((p) => hasPkg(items, p.id));
   return (
     <div className={`pointer-events-auto flex items-center gap-1.5 ${mobile ? 'max-w-full overflow-x-auto px-2 pb-1' : 'flex-wrap justify-center rounded-2xl border border-[var(--border)] bg-[var(--panel)]/95 p-1.5 shadow-md backdrop-blur'}`} data-testid="pkg-bar">
@@ -333,7 +332,7 @@ function PackageBar({ mobile }: { mobile: boolean }) {
           </button>
         );
       })}
-      <button onClick={() => setAll(!all)} className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--accent)]" data-testid={all ? 'pkg-none' : 'pkg-all'}>
+      <button onClick={() => toggle('all')} className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--accent)]" data-testid={all ? 'pkg-none' : 'pkg-all'}>
         {all ? '모두 빼기' : '전체 세팅'}
       </button>
     </div>
@@ -509,6 +508,65 @@ function Mobile() {
   );
 }
 
+/** 발표용: 세팅 버튼을 누르면 무엇을 세팅하는지 화면 가운데에 크게 보여 주고, 한 번 더 누르면 세팅 */
+function PkgConfirm() {
+  const ask = useSalon((s) => s.askPkg);
+  const confirm = useSalon((s) => s.confirmPkg);
+  const cancel = useSalon((s) => s.cancelPkg);
+  useEffect(() => {
+    if (!ask) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancel();
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        confirm();
+      }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [ask, confirm, cancel]);
+  if (!ask) return null;
+  const all = ask === 'all';
+  const def = all ? null : pkgDef(ask);
+  const idx = all ? -1 : PACKAGES.findIndex((p) => p.id === ask);
+  const name = all ? '전체 세팅' : def!.name;
+  const parts = all ? PACKAGES.map((p) => p.name) : def!.desc.split(/[·+]/).map((t) => t.trim()).filter(Boolean);
+  const spa = ask === 'spa';
+  return (
+    <div className="pkg-ask fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-6 backdrop-blur-[3px]" onClick={cancel} data-testid="pkg-ask">
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          confirm();
+        }}
+        className="pkg-ask-card relative w-full max-w-[640px] rounded-[32px] px-10 py-12 text-center shadow-2xl"
+        style={{ background: 'var(--panel)', color: 'var(--text)', border: '1px solid var(--border)' }}
+        data-testid="pkg-confirm"
+      >
+        <div className="text-[13px] font-bold tracking-[0.3em] text-[var(--accent)]">RRAY 세팅{idx >= 0 ? ` · ${String(idx + 1).padStart(2, '0')}` : ''}</div>
+        <div className="mx-auto mt-4 h-[3px] w-14 rounded-full" style={{ background: 'var(--hi)' }} />
+        <div
+          className="mt-6 text-[44px] font-black leading-tight tracking-tight sm:text-[64px]"
+          style={spa ? { fontFamily: '"Snell Roundhand","Segoe Script","Brush Script MT",cursive', fontWeight: 700 } : undefined}
+        >
+          {name}
+        </div>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {parts.map((t) => (
+            <span key={t} className="rounded-full px-3.5 py-1.5 text-[15px] font-semibold" style={{ background: 'var(--accent-soft)' }}>
+              {t}
+            </span>
+          ))}
+        </div>
+        <div className="pkg-ask-go mx-auto mt-10 inline-flex items-center gap-2 rounded-full px-9 py-4 text-[20px] font-extrabold shadow-lg" style={{ background: 'var(--pkg-on)', color: 'var(--pkg-on-fg)' }}>
+          ✓ 세팅하기
+        </div>
+        <div className="mt-4 text-[12px] text-[var(--muted)]">카드를 한 번 더 누르면 세팅돼요 · 바깥을 누르면 취소</div>
+      </button>
+    </div>
+  );
+}
+
 export default function App() {
   const mobile = useIsMobile();
   // 브랜드 톤 → 화면 포인트 색(CSS 변수)
@@ -538,6 +596,7 @@ export default function App() {
     <>
       {presenting ? <PresentView /> : mobile ? <Mobile /> : <Desktop />}
       <ShotModal />
+      {!presenting && <PkgConfirm />}
     </>
   );
 }

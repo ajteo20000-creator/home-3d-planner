@@ -82,7 +82,7 @@ const LIGHT_COLORS = ['#fff1d6', '#ffe2b8', '#ffffff', '#e6f0ff', '#ff6a80', '#7
 export function CatalogPanel() {
   const add = useSalon((s) => s.add);
   const items = useSalon((s) => s.project.items);
-  const toggle = useSalon((s) => s.togglePkg);
+  const toggle = useSalon((s) => s.pressPkg);
   const setPanel = useSalon((s) => s.setPanel);
   const pick = (fn: () => void) => {
     fn();
@@ -138,6 +138,8 @@ export function CatalogPanel() {
 // ── 이미지 고르기 ──
 const BRAND_POSTERS = BRAND_ASSETS.filter((a) => a.type === 'poster');
 const BRAND_LOGOS = BRAND_ASSETS.filter((a) => a.type === 'logo');
+const BRAND_VIDEOS = BRAND_ASSETS.filter((a) => a.type === 'video');
+const VIDEO_KINDS: Item['kind'][] = ['cube', 'ledPanel', 'ledStand'];
 
 const IMAGE_TITLE: Partial<Record<Item['kind'], string>> = { sign: '간판 전체를 이미지로', projSign: '간판 면을 이미지로', counter: '앞면 그래픽', zone: '바닥 그래픽' };
 const FITTABLE: Item['kind'][] = ['poster', 'xbanner', 'sheet', 'ledPanel', 'zone', 'sign'];
@@ -207,6 +209,24 @@ function ImagePicker({ it }: { it: Item }) {
           {it.image && !it.image.startsWith('preset:') && !it.image.startsWith('brand:') ? <img src={it.image} alt="" className="h-full w-full object-cover" /> : busy ? '읽는 중…' : <>📷<br />내 사진</>}
         </button>
       </div>
+      {VIDEO_KINDS.includes(it.kind) && BRAND_VIDEOS.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] text-[var(--muted)]">Rray 영상 (화면에서 반복 재생)</p>
+          <div className="grid grid-cols-2 gap-1.5" data-testid="brand-videos">
+            {BRAND_VIDEOS.map((a) => (
+              <button
+                key={a.id}
+                title={a.name}
+                onClick={() => update(it.id, { image: `brand:${a.id}` })}
+                className={`overflow-hidden rounded-lg border text-left ${it.image === `brand:${a.id}` ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'}`}
+              >
+                <video src={a.url} muted autoPlay loop playsInline className="aspect-video w-full bg-black object-cover" />
+                <div className="truncate px-1.5 py-1 text-[10px]">{a.name}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {BRAND_POSTERS.length > 0 && (
         <div className="space-y-1">
           <p className="text-[11px] text-[var(--muted)]">Rray 브랜드 자료</p>

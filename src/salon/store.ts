@@ -42,6 +42,8 @@ interface State {
   selectedId: string | null;
   dragging: boolean;
   panel: Panel;
+  /** 세팅 전 크게 보여 주는 확인 카드(발표용): 켤 패키지 id 또는 'all' */
+  askPkg: PkgId | 'all' | null;
   camera: { preset: CameraPreset; n: number }; // n: 같은 프리셋을 다시 눌러도 이동하도록
   saveError: null | 'full' | 'blocked'; // full = 용량 초과, blocked = 이 화면에서 저장 자체가 막힘
 
@@ -60,6 +62,10 @@ interface State {
   moveToWall: (id: string, wall: import('./data').Wall) => void;
   select: (id: string | null) => void;
   setPanel: (p: Panel) => void;
+  /** 패키지 버튼: 켤 때는 확인 카드 먼저, 끌 때는 바로 */
+  pressPkg: (id: PkgId | 'all') => void;
+  confirmPkg: () => void;
+  cancelPkg: () => void;
   goCamera: (p: CameraPreset) => void;
 }
 
@@ -70,6 +76,7 @@ export const useSalon = create<State>()(
       selectedId: null,
       dragging: false,
       panel: null,
+      askPkg: null,
       camera: { preset: 'overview', n: 0 },
       saveError: null,
 
@@ -153,6 +160,21 @@ export const useSalon = create<State>()(
       },
       select: (selectedId) => set({ selectedId }),
       setPanel: (panel) => set({ panel }),
+      pressPkg: (id) => {
+        const items = get().project.items;
+        const on = id === 'all' ? PACKAGES.every((p) => hasPkg(items, p.id)) : hasPkg(items, id);
+        if (on) {
+          if (id === 'all') get().setAllPkgs(false);
+          else get().togglePkg(id);
+        } else set({ askPkg: id });
+      },
+      confirmPkg: () => {
+        const id = get().askPkg;
+        set({ askPkg: null });
+        if (id === 'all') get().setAllPkgs(true);
+        else if (id) get().togglePkg(id);
+      },
+      cancelPkg: () => set({ askPkg: null }),
       goCamera: (preset) => set((s) => ({ camera: { preset, n: s.camera.n + 1 } })),
     }),
     {
